@@ -3,13 +3,17 @@ import { Link } from "@/i18n/navigation";
 import { containerStyles } from "./shared.styles";
 
 export const Header = styled.header`
-  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(16px) saturate(150%);
   border-bottom: 1px solid var(--border-subtle);
 `;
 
 export const HeaderInner = styled.div`
   ${containerStyles}
-  min-height: 88px;
+  min-height: 80px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -22,10 +26,24 @@ export const HeaderInner = styled.div`
 `;
 
 export const LogoLink = styled(Link)`
-  font-size: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
   font-weight: 700;
   text-decoration: none;
-  letter-spacing: -1px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  & span {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), #0f172a);
+    box-shadow: 0 8px 18px rgb(3 105 161 / 0.22);
+  }
 `;
 
 export const DesktopNav = styled.nav`
@@ -40,7 +58,21 @@ export const MobileMenu = styled.details`
   display: none;
   @media (max-width: 1200px) {
     display: block;
-    & summary { cursor: pointer; padding: 10px; font-size: 14px; }
-    &[open] { width: 100%; margin-left: 0; }
+    & summary {
+      min-height: 44px;
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      list-style: none;
+      transition: border-color 180ms ease, background 180ms ease;
+    }
+    & summary::-webkit-details-marker { display: none; }
+    & summary:hover { border-color: var(--accent); background: var(--accent-soft); }
+    &[open] { width: 100%; margin-left: 0; padding-top: 4px; }
+    &[open] summary { width: fit-content; margin-left: auto; }
+    & nav { padding-top: 8px; }
   }
 `;

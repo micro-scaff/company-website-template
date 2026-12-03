@@ -4,12 +4,16 @@ import styled from "styled-components";
 export const LanguageSelect = styled.select`
   min-height: 44px;
   max-width: 140px;
-  padding: 8px;
+  padding: 8px 34px 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--surface);
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+  &:hover { border-color: var(--accent); }
   &:disabled { opacity: 0.6; cursor: wait; }
   @media (max-width: 1200px) { margin-left: auto; }
 `;

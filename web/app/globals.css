@@ -3,17 +3,24 @@
 /* 全局仅保留基础样式与主题变量；组件样式由相邻的 *.styles.ts 管理。 */
 :root {
   color-scheme: light;
-  --background: #fafbf9;
-  --foreground: #24332e;
-  --surface: #fff;
-  --accent: #245d47;
-  --color-link-hover: #165338;
-  --border: #cdd7cc;
-  --border-subtle: #e2e7e1;
-  --muted: #65746c;
-  --footer-background: #e9ede7;
-  --footer-muted: #627064;
-  --content-width: 1120px;
+  --background: #f6f8fb;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-soft: #eef4f8;
+  --accent: #0369a1;
+  --accent-strong: #075985;
+  --accent-soft: #e0f2fe;
+  --color-link-hover: #075985;
+  --border: #cbd5e1;
+  --border-subtle: #e2e8f0;
+  --muted: #475569;
+  --footer-background: #0f172a;
+  --footer-muted: #cbd5e1;
+  --content-width: 1200px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px rgb(15 23 42 / 0.05);
+  --shadow-md: 0 18px 45px rgb(15 23 42 / 0.1);
+  --radius-md: 16px;
+  --radius-lg: 24px;
 }
 
 @theme inline {
@@ -23,9 +30,31 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 90% 4%, rgb(14 165 233 / 0.08), transparent 28rem),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
 a { color: inherit; }
-a:focus-visible, summary:focus-visible, select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 5px;
+:where(a, button, summary, select, input, textarea):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+::selection { color: #fff; background: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

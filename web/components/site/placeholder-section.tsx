@@ -21,10 +21,10 @@ export function PlaceholderSection({
   return (
     <SectionBlock data-tone={tone} data-wide={wide} data-hero={hero} id={id} aria-label={title}>
       <h2>{title}</h2>
-      {/* 视觉上统一显示 link；辅助阅读标签说明实际目标。 */}
+      {/* 链接使用本地化动作文案，辅助阅读标签同时说明实际目标。 */}
       {href && (
         <TextLink href={href} aria-label={t("linkTo", { target: linkLabel ?? title })}>
-          link
+          {t("learnMore")}
         </TextLink>
       )}
     </SectionBlock>

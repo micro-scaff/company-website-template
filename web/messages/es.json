@@ -13,7 +13,8 @@
     "breadcrumbs": "Ruta de navegación",
     "language": "Idioma",
     "notFound": "404 · Página no encontrada",
-    "linkTo": "link: {target}"
+    "linkTo": "Ir a: {target}",
+    "learnMore": "Más información"
   },
   "Pages": {
     "home": "Inicio",

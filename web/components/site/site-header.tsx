@@ -13,7 +13,9 @@ export async function SiteHeader() {
   return (
     <Header>
       <HeaderInner>
-        <LogoLink href="/" aria-label={t("backHome")}>Logo</LogoLink>
+        <LogoLink href="/" aria-label={t("backHome")}>
+          <span aria-hidden="true">C</span>{t("brand")}
+        </LogoLink>
         <DesktopNav aria-label={t("mainNav")}>
           <Navigation items={items} />
         </DesktopNav>

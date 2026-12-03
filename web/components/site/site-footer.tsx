@@ -8,6 +8,7 @@ import { TextLink } from "./shared.styles";
 import {
   Footer,
   FooterBottom,
+  FooterContact,
   FooterInner,
   FooterNav,
   FooterTitle,
@@ -21,7 +22,7 @@ export async function SiteFooter() {
   return (
     <Footer>
       <FooterInner>
-        <div>
+        <FooterContact>
           <FooterTitle>{t("contacts")}</FooterTitle>
 
           <TextLink
@@ -32,7 +33,7 @@ export async function SiteFooter() {
           >
             link
           </TextLink>
-        </div>
+        </FooterContact>
 
         <FooterNav aria-label={t("footerNav")}>
           {navigation.map(({ href, label }) => (

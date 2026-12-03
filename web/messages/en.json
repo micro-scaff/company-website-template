@@ -13,7 +13,8 @@
     "breadcrumbs": "Breadcrumbs",
     "language": "Language",
     "notFound": "404 · Page not found",
-    "linkTo": "link: {target}"
+    "linkTo": "Go to: {target}",
+    "learnMore": "Learn more"
   },
   "Pages": {
     "home": "Home",
