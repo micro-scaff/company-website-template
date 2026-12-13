@@ -1,0 +1,28 @@
+/**
+ * 验证导航高亮和切换语言时保留路径、查询参数及锚点的行为。
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { getLocaleSwitchHref, getNavigationCurrent } from "../../lib/navigation.ts";
+
+test("当前页返回 page，栏目详情返回 location", () => {
+  assert.equal(getNavigationCurrent("/", "/"), "page");
+  assert.equal(getNavigationCurrent("/products", "/products"), "page");
+  assert.equal(getNavigationCurrent("/products/detail", "/products"), "location");
+});
+
+test("首页和相似路径不会被标记为当前栏目", () => {
+  assert.equal(getNavigationCurrent("/products/detail", "/"), undefined);
+  assert.equal(getNavigationCurrent("/products-archive", "/products"), undefined);
+  assert.equal(getNavigationCurrent("/news", "/products"), undefined);
+});
+
+test("切换语言时保留路径、重复查询参数、原始编码和锚点", () => {
+  assert.equal(getLocaleSwitchHref("/", "", ""), "/");
+  assert.equal(getLocaleSwitchHref("/products", "?page=2", ""), "/products?page=2");
+  assert.equal(getLocaleSwitchHref("/news", "", "#top"), "/news#top");
+  assert.equal(
+    getLocaleSwitchHref("/products/detail", "?tag=a%20b&tag=c%2Fd", "#pricing"),
+    "/products/detail?tag=a%20b&tag=c%2Fd#pricing",
+  );
+});

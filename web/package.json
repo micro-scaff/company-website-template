@@ -7,8 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
-    "test:routes": "node --experimental-strip-types --test tests/routes.test.mjs"
+    "lint:tests": "eslint \"__test__/**/*.spec.{js,jsx,ts,tsx}\"",
+    "test": "node --experimental-strip-types --test __test__/i18n/routing.spec.js __test__/lib/navigation.spec.js",
+    "test:routes": "node --test __test__/app/routes.spec.js"
   },
   "dependencies": {
     "next": "16.3.6",

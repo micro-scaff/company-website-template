@@ -43,10 +43,15 @@ TS/TSX/CSS 中已补充中文职责注释。JSON 不支持注释，词典维护�
 
 ## 检查
 
-- `npm test`：使用 Node 内置测试工具检查词典完整性、导航配置、高亮规则及语言切换目标地址；测试运行环境需 Node.js 22.6+，推荐 Node.js 24。
-- `npm run test:routes`：先启动本地服务，检查所有已实现页面的 HTTP 响应、语言链接、重定向与 404。默认访问 localhost:3000，可通过 TEST_BASE_URL 指定其他本地端口；不会启动服务器，也不使用业务 mock。
+在 `web/` 运行以下命令。测试位于本应用的 `__test__/`，按源码的相对路径组织。
+
+- `npm test` 使用 Node 内置测试工具运行 `__test__/i18n/routing.spec.js` 和 `__test__/lib/navigation.spec.js`，检查词典完整性、导航配置、高亮规则及语言切换目标地址。新增快测时在脚本中登记 spec 路径。测试运行环境需 Node.js 22.7+，推荐 Node.js 24。
+- `npm run test:routes` 使用 `__test__/app/routes.spec.js` 检查所有已实现页面的 HTTP 响应、语言链接、重定向与 404。先启动本地服务。默认访问 `localhost:3000`，可通过 `TEST_BASE_URL` 指定其他本地端口。
 - `npm run lint`
+- `npm run lint:tests` 检查应用 `__test__/` 中的测试。
 - `npm run build`
+
+测试用例位置及验收前提见[项目测试指南](../docs/testing/README.md)。
 
 路由测试不等同于浏览器交互测试；语言下拉框、移动端菜单及视觉布局仍需在浏览器验收。
 
