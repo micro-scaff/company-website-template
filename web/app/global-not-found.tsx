@@ -1,9 +1,15 @@
+/**
+ * 为未进入语言布局的地址提供默认语言的全局 404 页面。
+ */
 import { routing } from "@/i18n/routing";
 import { PageTitle } from "@/components/site/shared.styles";
 import { GlobalHomeLink, GlobalNotFoundContent } from "./not-found.styles";
 import "./globals.css";
 
-// 此页面不经过语言布局，使用默认语言词典和原生 Link，不读取缺失的语言上下文。
+/**
+ * 使用默认语言的本地词典和可靠的首页入口。
+ * @returns 完整的全局 404 文档。
+ */
 export default async function GlobalNotFound() {
   const messages = (await import(`../messages/${routing.defaultLocale}.json`)).default;
   return (
@@ -11,7 +17,7 @@ export default async function GlobalNotFound() {
       <body>
         <GlobalNotFoundContent>
           <PageTitle>{messages.Common.notFound}</PageTitle>
-          <GlobalHomeLink href={`/${routing.defaultLocale}`} aria-label={messages.Common.backHome}>link</GlobalHomeLink>
+          <GlobalHomeLink href="/">{messages.Common.backHome}</GlobalHomeLink>
         </GlobalNotFoundContent>
       </body>
     </html>

@@ -4,7 +4,7 @@
 
 | 资料 | 维护入口 |
 | --- | --- |
-| 项目范围与目标设计 | [当前需求范围](../../CURRENT-SCOPE.md)、[系统架构](../../ARCHITECTURE.md) |
+| 项目范围与目标设计 | [当前需求范围](../../docs/requirements/20260923010428-当前需求范围.md)、[系统架构](../../docs/design/ARCHITECTURE.md) |
 | 定稿需求与技术方案 | [需求归档](../../docs/requirements/README.md)、[技术方案归档](../../docs/design/README.md) |
 | 检查与验收命令 | [测试指南](../../docs/testing/README.md) |
 | 任务记录和恢复 | [任务记录与恢复](../../agent-harness/workflows/logging.md) |

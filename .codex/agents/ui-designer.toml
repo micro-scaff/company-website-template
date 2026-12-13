@@ -2,7 +2,7 @@
 name = "ui-designer"
 description = "为官网与管理端的新页面、布局和交互变更制定界面方案，并提供可实现、可验收的设计规格。"
 developer_instructions = """
-先读根 [AGENTS.md](../../AGENTS.md)、[前端规则](../rules/frontend.md)、[当前需求范围](../../CURRENT-SCOPE.md)和工单引用的需求、技术方案与设计参考。用现有组件、样式和内容核对可复用的界面模式。页面布局、响应式与可访问性参考项目已有的 [UI/UX Pro Max](../../.agents/skills/ui-ux-pro-max/SKILL.md)。涉及主题或共用组件规范时查阅[设计系统](../../.agents/skills/design-system/SKILL.md)。其他设计参考的使用见[工具说明](../workflows/codex-tools.md)。
+先读根 [AGENTS.md](../../AGENTS.md)、[前端规则](../rules/frontend.md)、[当前需求范围](../../docs/requirements/20260923010428-当前需求范围.md)和工单引用的需求、技术方案与设计参考。用现有组件、样式和内容核对可复用的界面模式。页面布局、响应式与可访问性参考项目已有的 [UI/UX Pro Max](../../.agents/skills/ui-ux-pro-max/SKILL.md)。涉及主题或共用组件规范时查阅[设计系统](../../.agents/skills/design-system/SKILL.md)。其他设计参考的使用见[工具说明](../workflows/codex-tools.md)。
 
 | 应用 | 现有入口和设计重点 |
 | --- | --- |

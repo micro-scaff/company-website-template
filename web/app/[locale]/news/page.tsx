@@ -1,14 +1,32 @@
+/**
+ * 展示当前语言的栏目业务页面和独立运行时的原有骨架。
+ */
+import { renderBusinessPage } from "@/components/site/business-page";
+import { createBusinessMetadata, type LocalePageProps } from "@/lib/business-data";
+import { getApiOrigin } from "@/lib/go-api";
 import { getTranslations } from "next-intl/server";
 import { createPageMetadata } from "@/lib/metadata";
 import { PlaceholderSection } from "@/components/site/placeholder-section";
 import { PageLayout } from "@/components/site/page-layout";
 
-// 页面标题随当前语言生成，不在路由文件中硬编码展示文案。
-export async function generateMetadata() {
-  return createPageMetadata("news");
+/**
+ * 生成本语言的栏目元信息。
+ * @param props 路由语言参数。
+ * @returns 公开内容或本地骨架的元信息。
+ */
+export async function generateMetadata({ params }: LocalePageProps) {
+  const { locale } = await params;
+  return getApiOrigin() ? createBusinessMetadata("news", locale) : createPageMetadata("news");
 }
 
-export default async function Page() {
+/**
+ * 输出当前栏目。
+ * @param props 语言及查询参数。
+ * @returns 当前语言的页面内容。
+ */
+export default async function Page(props: LocalePageProps) {
+  if (getApiOrigin()) return renderBusinessPage("news", props);
+
   const page = await getTranslations("Pages");
   const section = await getTranslations("Sections");
 

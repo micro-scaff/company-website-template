@@ -1,3 +1,6 @@
+/**
+ * 定义官网复用的容器、主标题和文本链接样式。
+ */
 import styled, { css } from "styled-components";
 import { Link } from "@/i18n/navigation";
 
@@ -19,7 +22,7 @@ export const textLinkStyles = css`
   color: var(--accent-strong);
   text-decoration: none;
   transition: color 180ms ease, transform 180ms ease;
-  &::after { content: "\2192"; font-size: 18px; line-height: 1; transition: transform 180ms ease; }
+  &::after { content: "→"; font-size: 18px; line-height: 1; transition: transform 180ms ease; }
   &:hover {
     color: var(--color-link-hover);
     &::after { transform: translateX(4px); }

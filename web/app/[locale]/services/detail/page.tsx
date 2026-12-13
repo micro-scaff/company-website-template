@@ -1,3 +1,8 @@
+/**
+ * 独立运行时的结构详情示例；业务模式的详情使用稳定内容 ID。
+ */
+import { notFound } from "next/navigation";
+import { getApiOrigin } from "@/lib/go-api";
 import { getTranslations } from "next-intl/server";
 import { createPageMetadata } from "@/lib/metadata";
 import { PlaceholderSection } from "@/components/site/placeholder-section";
@@ -9,6 +14,7 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
+  if (getApiOrigin()) notFound();
   const page = await getTranslations("Pages");
   const section = await getTranslations("Sections");
 

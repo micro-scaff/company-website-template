@@ -1,3 +1,6 @@
+/**
+ * 定义公开站点头部、品牌和移动菜单的布局。
+ */
 import styled from "styled-components";
 import { Link } from "@/i18n/navigation";
 import { containerStyles } from "./shared.styles";
@@ -33,10 +36,12 @@ export const LogoLink = styled(Link)`
   font-weight: 700;
   text-decoration: none;
   letter-spacing: -0.03em;
-  white-space: nowrap;
+  max-width: min(100%, 270px);
+  overflow-wrap: anywhere;
   & span {
     display: grid;
     place-items: center;
+    flex: 0 0 36px;
     width: 36px;
     height: 36px;
     border-radius: 11px;

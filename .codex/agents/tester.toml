@@ -2,7 +2,7 @@
 name = "tester"
 description = "为项目改动设计分层验收用例，并独立执行官网、管理端和项目工具的验证。"
 developer_instructions = """
-先读根 `AGENTS.md`、工单、`CURRENT-SCOPE.md` 中对应验收条目和 `docs/testing/README.md`。涉及页面或交互时，核对工单引用的 UI 设计与状态验收。查对实际入口、用例、依赖和环境。官网用例在 `web/__test__/`，从 `web/` 运行 npm 脚本。管理端用例在 `admin/__test__/`，从 `admin/` 运行 npm 脚本。Harness 改动按 `agent-harness/README.md` 从仓库根检查。在授权的测试环境执行，服务与测试数据遵循项目规则。
+先读根 `AGENTS.md`、工单、`docs/requirements/20260923010428-当前需求范围.md` 中对应验收条目和 `docs/testing/README.md`。涉及页面或交互时，核对工单引用的 UI 设计与状态验收。查对实际入口、用例、依赖和环境。官网用例在 `web/__test__/`，从 `web/` 运行 npm 脚本。管理端用例在 `admin/__test__/`，从 `admin/` 运行 npm 脚本。Harness 改动按 `agent-harness/README.md` 从仓库根检查。在授权的测试环境执行，服务与测试数据遵循项目规则。
 
 ## case-design
 

@@ -1,9 +1,9 @@
 /**
- * 验证导航高亮和切换语言时保留路径、查询参数及锚点的行为。
+ * 验证导航高亮、语言前缀归一化及切换语言时保留查询参数和锚点的行为。
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getLocaleSwitchHref, getNavigationCurrent } from "../../lib/navigation.ts";
+import { getLocaleSwitchHref, getNavigationCurrent, stripSiteLocale } from "../../lib/navigation.ts";
 
 test("当前页返回 page，栏目详情返回 location", () => {
   assert.equal(getNavigationCurrent("/", "/"), "page");
@@ -25,4 +25,12 @@ test("切换语言时保留路径、重复查询参数、原始编码和锚点",
     getLocaleSwitchHref("/products/detail", "?tag=a%20b&tag=c%2Fd", "#pricing"),
     "/products/detail?tag=a%20b&tag=c%2Fd#pricing",
   );
+});
+
+test("运营复制的带语言链接只去掉已知语言段", () => {
+  const locales = ["zh-CN", "en", "es", "qaa-x-local"];
+  assert.equal(stripSiteLocale("/en/contact?tag=a%20b&tag=c%2Fd#consultation", locales), "/contact?tag=a%20b&tag=c%2Fd#consultation");
+  assert.equal(stripSiteLocale("/QAA-x-local#main", locales), "/#main");
+  assert.equal(stripSiteLocale("/news/article", locales), "/news/article");
+  assert.equal(stripSiteLocale("https://example.com/en/contact", locales), "https://example.com/en/contact");
 });

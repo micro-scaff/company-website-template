@@ -1,0 +1,479 @@
+openapi: 3.1.0
+info:
+  title: 企业官网模板 API
+  version: 1.0.0
+  description: JSON 成功响应包含 data 与 requestId。错误响应包含 error 与 requestId。
+paths:
+  /api/v1/public/languages:
+    get:
+      operationId: getPublicLanguages
+      responses:
+        '200':
+          description: 默认语言及启用语言
+          content:
+            application/json:
+              schema: {properties: {data: {$ref: '#/components/schemas/Languages'}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/site:
+    get:
+      operationId: getPublicSite
+      parameters: [{$ref: '#/components/parameters/LocaleQuery'}]
+      responses:
+        '200':
+          description: 当前公开站点
+          content:
+            application/json:
+              schema: {properties: {data: {$ref: '#/components/schemas/Site'}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/content/{kind}:
+    parameters: [{$ref: '#/components/parameters/Kind'}]
+    get:
+      operationId: listPublicContent
+      parameters:
+        - {$ref: '#/components/parameters/LocaleQuery'}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+        - {name: categoryId, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: 公开列表分页
+          content:
+            application/json:
+              schema: {properties: {data: {allOf: [{$ref: '#/components/schemas/Pagination'}, {properties: {items: {type: array, items: {$ref: '#/components/schemas/Content'}}}}]}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/content/{kind}/{id}:
+    parameters: [{$ref: '#/components/parameters/Kind'}, {$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getPublicContent
+      parameters: [{$ref: '#/components/parameters/LocaleQuery'}]
+      responses:
+        '200':
+          description: 当前生效发布记录
+          content:
+            application/json:
+              schema: {properties: {data: {$ref: '#/components/schemas/Content'}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/content/id/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getPublicContentByStableId
+      description: 按稳定 ID 查找当前可公开的页面、服务、产品、文章或岗位。
+      parameters: [{$ref: '#/components/parameters/LocaleQuery'}]
+      responses:
+        '200':
+          description: 当前生效发布记录
+          content:
+            application/json:
+              schema: {properties: {data: {$ref: '#/components/schemas/Content'}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/sitemap:
+    get:
+      operationId: getPublishedSitemap
+      responses:
+        '200':
+          description: 当前可公开访问的页面清单
+          content:
+            application/json:
+              schema: {properties: {data: {properties: {entries: {type: array, items: {properties: {path: {type: string}, locale: {type: string}, updatedAt: {type: string, format: date-time}}}}}}, requestId: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/public/leads/{type}:
+    parameters: [{$ref: '#/components/parameters/LeadType'}]
+    post:
+      operationId: createLead
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LeadInput'}}}
+      responses:
+        '200': {$ref: '#/components/responses/LeadAccepted'}
+        '201': {$ref: '#/components/responses/LeadAccepted'}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/admin/auth/login:
+    post:
+      operationId: login
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [login, password], properties: {login: {type: string}, password: {type: string, format: password}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Session'}
+        default: {$ref: '#/components/responses/Problem'}
+  /api/v1/admin/auth/logout:
+    post:
+      operationId: logout
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/me:
+    get:
+      operationId: getSession
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Session'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/users:
+    get:
+      operationId: listAccounts
+      description: 仅管理员可用。
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: createAccount
+      description: 仅管理员可用。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {$ref: '#/components/requestBodies/Account'}
+      responses: {'201': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/users/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    put:
+      operationId: updateAccount
+      description: 仅管理员可用。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {$ref: '#/components/requestBodies/Account'}
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/languages:
+    get:
+      operationId: listManagedLanguages
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: createLanguage
+      description: 启用前须发布首页及完整界面词典。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {$ref: '#/components/requestBodies/Language'}
+      responses: {'201': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/languages/{code}:
+    parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: updateLanguage
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {$ref: '#/components/requestBodies/Language'}
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/languages/template:
+    get:
+      operationId: getLanguageTemplate
+      description: 查询内置语言的基础词典。其他语言使用简体中文模板提供词条键。
+      security: [{Session: []}]
+      parameters: [{name: locale, in: query, schema: {type: string}}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/languages/default:
+    put:
+      operationId: setDefaultLanguage
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [locale], properties: {locale: {type: string}}}}}
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/content/{kind}:
+    parameters: [{$ref: '#/components/parameters/Kind'}]
+    get:
+      operationId: listManagedContent
+      security: [{Session: []}]
+      parameters:
+        - {$ref: '#/components/parameters/LocaleQuery'}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/Search'}
+        - {name: key, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {enum: [empty, draft, published, changed, unpublished]}}
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: createManagedContent
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {key: {type: string}}}}}
+      responses: {'201': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/content/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    delete:
+      operationId: deleteManagedContent
+      description: 仅管理员可逻辑删除内容。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/content/{id}/drafts/{locale}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/LocalePath'}]
+    get:
+      operationId: getDraft
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Draft'}, default: {$ref: '#/components/responses/Problem'}}
+    put:
+      operationId: saveDraft
+      description: revision 为当前草稿版本。过期版本返回 409。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [revision, payload], properties: {revision: {type: integer, minimum: 0}, payload: {$ref: '#/components/schemas/Payload'}}}}}
+      responses: {'200': {$ref: '#/components/responses/Draft'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/content/{id}/publications/{locale}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/LocalePath'}]
+    get:
+      operationId: listPublications
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: publishDraft
+      description: 仅管理员可发布指定语言的草稿。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [revision], properties: {revision: {type: integer, minimum: 1}}}}}
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/content/{id}/unpublish/{locale}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/LocalePath'}]
+    post:
+      operationId: unpublish
+      description: 仅管理员可下架指定语言的发布内容。
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/media:
+    get:
+      operationId: listMedia
+      security: [{Session: []}]
+      parameters: [{$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/PageSize'}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: uploadMedia
+      security: [{Session: [], Csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}
+      responses: {'201': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/media/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: readManagedMedia
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Image'}, default: {$ref: '#/components/responses/Problem'}}
+  /media/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: readPublicMedia
+      description: 当前至少存在一条对访客开放的引用时返回图片。
+      responses: {'200': {$ref: '#/components/responses/Image'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/leads/{type}:
+    parameters: [{$ref: '#/components/parameters/LeadType'}]
+    get:
+      operationId: listLeads
+      security: [{Session: []}]
+      parameters: [{$ref: '#/components/parameters/From'}, {$ref: '#/components/parameters/To'}, {$ref: '#/components/parameters/Search'}, {$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/PageSize'}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/leads/{type}/{id}:
+    parameters: [{$ref: '#/components/parameters/LeadType'}, {$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getLead
+      security: [{Session: []}]
+      responses: {'200': {$ref: '#/components/responses/Result'}, default: {$ref: '#/components/responses/Problem'}}
+  /api/v1/admin/leads/{type}/export:
+    parameters: [{$ref: '#/components/parameters/LeadType'}]
+    get:
+      operationId: exportLeads
+      description: 仅管理员可导出匹配筛选条件的留资。
+      security: [{Session: []}]
+      parameters: [{$ref: '#/components/parameters/From'}, {$ref: '#/components/parameters/To'}, {$ref: '#/components/parameters/Search'}]
+      responses:
+        '200':
+          description: Excel 工作簿，提交时间使用 UTC
+          content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    Session: {type: apiKey, in: cookie, name: website_session}
+    Csrf: {type: apiKey, in: header, name: X-CSRF-Token}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string}}
+    Kind: {name: kind, in: path, required: true, schema: {enum: [service, product, article, job, page, category, site_config, ui_dictionary]}}
+    LeadType: {name: type, in: path, required: true, schema: {enum: [consultation, partnership, application]}}
+    LocaleQuery: {name: locale, in: query, required: true, schema: {type: string}}
+    LocalePath: {name: locale, in: path, required: true, schema: {type: string}}
+    Origin: {name: Origin, in: header, required: true, schema: {type: string, format: uri}}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+    Page: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    PageSize: {name: pageSize, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 12}}
+    Search: {name: q, in: query, schema: {type: string}}
+    From: {name: from, in: query, description: 起始时间，包含边界, schema: {type: string, format: date-time}}
+    To: {name: to, in: query, description: 结束时间，排除边界, schema: {type: string, format: date-time}}
+  requestBodies:
+    Language:
+      required: true
+      content: {application/json: {schema: {$ref: '#/components/schemas/Language'}}}
+    Account:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              login: {type: string}
+              displayName: {type: string}
+              role: {enum: [admin, editor]}
+              enabled: {type: boolean}
+              password: {type: string, format: password, writeOnly: true}
+  responses:
+    Result:
+      description: JSON 业务结果
+      content: {application/json: {schema: {$ref: '#/components/schemas/Envelope'}}}
+    Problem:
+      description: 输入、权限、并发或服务错误
+      content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Session:
+      description: 当前会话、能力和 CSRF token
+      content:
+        application/json:
+          schema: {properties: {data: {$ref: '#/components/schemas/Session'}, requestId: {type: string}}}
+    Draft:
+      description: 当前草稿与可选的生效记录
+      content:
+        application/json:
+          schema: {properties: {data: {$ref: '#/components/schemas/Draft'}, requestId: {type: string}}}
+    LeadAccepted:
+      description: 留资已记录或同一幂等请求的原有结果
+      content:
+        application/json:
+          schema: {properties: {data: {properties: {id: {type: string}, status: {const: accepted}}}, requestId: {type: string}}}
+    Image:
+      description: 禁止共享缓存的图片响应
+      content:
+        image/png: {schema: {type: string, format: binary}}
+        image/jpeg: {schema: {type: string, format: binary}}
+        image/gif: {schema: {type: string, format: binary}}
+  schemas:
+    Envelope:
+      type: object
+      required: [data, requestId]
+      properties: {data: {}, requestId: {type: string}}
+    Problem:
+      type: object
+      required: [error, requestId]
+      properties:
+        requestId: {type: string}
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            fields: {type: object, additionalProperties: {type: string}}
+    Pagination:
+      type: object
+      required: [items, page, pageSize, total]
+      properties: {items: {type: array}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}
+    Language:
+      type: object
+      properties:
+        code: {type: string}
+        displayName: {type: string}
+        direction: {enum: [ltr, rtl]}
+        enabled: {type: boolean}
+        sortOrder: {type: integer}
+    Languages:
+      type: object
+      properties: {defaultLocale: {type: string}, languages: {type: array, items: {$ref: '#/components/schemas/Language'}}}
+    Navigation:
+      type: object
+      properties:
+        key: {enum: [home, services, products, about, news, contact, partners, careers]}
+        label: {type: string}
+        href: {type: string}
+        target: {enum: ['', _self, _blank]}
+        enabled: {type: boolean}
+        sortOrder: {type: integer}
+    ModuleItem:
+      type: object
+      properties: {title: {type: string}, body: {type: string}, assetId: {type: string}, href: {type: string}, contentId: {type: string}}
+    Module:
+      type: object
+      properties:
+        id: {type: string}
+        type: {type: string}
+        title: {type: string}
+        body: {type: string}
+        assetId: {type: string}
+        mobileAssetId: {type: string}
+        href: {type: string}
+        linkLabel: {type: string}
+        sortOrder: {type: integer}
+        enabled: {type: boolean}
+        items: {type: [array, 'null'], items: {$ref: '#/components/schemas/ModuleItem'}}
+    Payload:
+      type: object
+      properties:
+        title: {type: string, maxLength: 160}
+        summary: {type: string, maxLength: 600}
+        body: {type: string, maxLength: 30000}
+        seoTitle: {type: string, maxLength: 160}
+        seoDescription: {type: string, maxLength: 350}
+        sortOrder: {type: integer}
+        coverId: {type: string}
+        coverAlt: {type: string, maxLength: 300}
+        categoryId: {type: string}
+        open: {type: boolean}
+        fields: {type: [object, 'null'], additionalProperties: {type: string}}
+        modules: {type: [array, 'null'], items: {$ref: '#/components/schemas/Module'}}
+        navigation: {type: [array, 'null'], items: {$ref: '#/components/schemas/Navigation'}}
+        dictionary: {type: [object, 'null']}
+    Content:
+      type: object
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        key: {type: string}
+        locale: {type: string}
+        payload: {$ref: '#/components/schemas/Payload'}
+        publishedAt: {type: string, format: date-time}
+        availableLocales: {type: array, items: {type: string}}
+    Draft:
+      type: object
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        key: {type: string}
+        locale: {type: string}
+        revision: {type: integer, minimum: 0}
+        status: {type: string}
+        payload: {$ref: '#/components/schemas/Payload'}
+        publication:
+          type: object
+          properties: {id: {type: string}, draftRevision: {type: integer}, publishedAt: {type: string, format: date-time}, payload: {$ref: '#/components/schemas/Payload'}}
+    Site:
+      type: object
+      properties:
+        locale: {type: string}
+        brand: {$ref: '#/components/schemas/Payload'}
+        navigation: {type: array, items: {$ref: '#/components/schemas/Navigation'}}
+        modules: {type: array, items: {$ref: '#/components/schemas/Module'}}
+        dictionary: {type: object}
+        availableLocales: {type: array, items: {type: string}}
+        availableSections: {type: array, items: {enum: [home, services, products, about, news, contact, partners, careers]}}
+    Session:
+      type: object
+      properties:
+        csrfToken: {type: string}
+        capabilities: {type: array, items: {type: string}}
+        user:
+          type: object
+          properties: {id: {type: string}, login: {type: string}, displayName: {type: string}, enabled: {type: boolean}, role: {enum: [admin, editor]}}
+    LeadInput:
+      type: object
+      required: [locale, sourcePath, name]
+      properties:
+        locale: {type: string}
+        sourcePath: {type: string, maxLength: 500}
+        relatedId: {type: string}
+        name: {type: string, maxLength: 120}
+        phone: {type: string, maxLength: 40}
+        email: {type: string, maxLength: 254}
+        company: {type: string, maxLength: 200}
+        country: {type: string, maxLength: 100}
+        intent: {type: string, maxLength: 2000}
+        message: {type: string, maxLength: 4000}
+        privacyAccepted: {type: boolean}
