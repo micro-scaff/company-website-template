@@ -60,6 +60,11 @@ test("详情使用稳定 ID、发布正文和准确的多语言元信息", async
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.ok(html.includes(data.payload.title));
+  const date = data.payload.fields?.publishedDate || data.publishedAt?.slice(0, 10);
+  if (date) {
+    const label = new Intl.DateTimeFormat(defaultLocale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+    assert.ok(html.includes(`dateTime="${date}">${label}</time>`));
+  }
   assert.ok(html.includes(`<link rel="canonical" href="${new URL(url, origin).href}"`));
   const alternatives = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/gi)];
   const byLanguage = new Map(alternatives.map(([, locale, href]) => [locale, href]));
@@ -83,8 +88,21 @@ test("爬虫只收到公开清单，匿名预览不会返回草稿正文", async
   assert.doesNotMatch(text, /\/detail<\/loc>/);
   const robots = await website("/robots.txt");
   assert.ok((await robots.text()).includes(`Sitemap: ${origin}/sitemap.xml`));
-  const preview = await website(`/preview/unknown-content/${defaultLocale}?revision=1`);
-  assert.equal(preview.status, 401);
-  assert.equal(preview.headers.get("x-robots-tag"), "noindex");
-  assert.equal(preview.headers.get("cache-control"), "no-store");
+  for (const version of ["revision=1", "publication=unknown-publication"]) {
+    const preview = await website(`/preview/unknown-content/${defaultLocale}?${version}`);
+    assert.equal(preview.status, 401);
+    assert.equal(preview.headers.get("x-robots-tag"), "noindex");
+    assert.equal(preview.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("招聘列表提供当前页在招岗位的必选登记入口", async () => {
+  const { defaultLocale } = await publicData("/languages");
+  const jobs = await publicData(`/content/job?${new URLSearchParams({ locale: defaultLocale })}`);
+  assert.ok(jobs.items.length > 0, "需初始化在招示例岗位");
+  const response = await website(`/${defaultLocale}/careers`);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<select[^>]+name="relatedId"[^>]+required/);
+  for (const { id } of jobs.items) assert.ok(html.includes(`<option value="${id}">`), id);
 });

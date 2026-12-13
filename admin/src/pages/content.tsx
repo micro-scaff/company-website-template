@@ -4,12 +4,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, ApiError, messageFor, query } from '../api'
-import { contentKinds, emptyPayload, fixedPages, statusNames } from '../model'
+import { contentKinds, emptyPayload, fixedPages, siteSections, statusNames } from '../model'
 import type { ContentEntry, ContentKind, Draft, Language, Languages, Page, Payload, Publication, Session } from '../model'
 import { followLink } from '../navigation'
+import { SelectField } from '../select'
 import { Feedback, Field, Pagination, TableRegion, TextArea } from '../ui'
 import { timestamp, useLoad } from '../resources'
+import { useConfirmation } from '../use-confirmation'
 import { AssetField, BodyEditor, BusinessFields, ModuleFields, NavigationFields } from './content-fields'
+import './workspace.css'
 
 type EditorProps = {
   kind: ContentKind
@@ -21,6 +24,11 @@ type EditorProps = {
 }
 
 const initialFilters = { q: '', locale: '', status: '' }
+const fixedPageOptions = Object.entries(fixedPages).map(([value, label]) => ({ value, label }))
+const contentStatusOptions = [
+  { value: '', label: '全部状态' }, { value: 'empty', label: '未录入' }, { value: 'draft', label: '草稿' },
+  { value: 'published', label: '已发布' }, { value: 'changed', label: '有未发布修改' }, { value: 'unpublished', label: '已下架' },
+]
 
 /**
  * 建立稳定的后台内容详情路径。
@@ -43,6 +51,18 @@ function editorLanguages(data: Languages, kind: ContentKind): Language[] {
   const items = (data.languages ?? []).filter(({ code }) => code !== 'und')
   if (kind !== 'site_config') return items
   return [...items, { code: 'und', displayName: '共用配置', enabled: false, sortOrder: 0, direction: 'ltr' }]
+}
+
+/**
+ * 稿件语言可以尚未启用，选项需说明状态并保留可选。
+ * @param languages 当前页面可以编辑的语言。
+ * @returns 下拉框的语言选项。
+ */
+function languageOptions(languages: readonly Language[]) {
+  return languages.map(({ code, displayName, enabled }) => ({
+    value: code,
+    label: enabled || code === 'und' ? displayName : `${displayName}（未启用）`,
+  }))
 }
 
 /**
@@ -101,42 +121,47 @@ export function ContentList({ kind, session, navigate }: {
   }
 
   return (
-    <section className="panel stack">
+    <div className="admin-page workspace-flow">
       <Feedback error={languages.error} retry={languages.reload} />
       {languages.data && !locale && <p className="empty">请先登记至少一种语言，以便准备草稿。</p>}
-      {canCreate && <form className="filter-row" onSubmit={create}>
-        {kind === 'page' && <label className="field compact"><span className="label">固定页面</span><select value={fixedKey} onChange={(event) => setFixedKey(event.target.value)}>
-          {Object.entries(fixedPages).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>}
-        <button type="submit" className="primary" disabled={creating || !editingLocale}>{creating ? '正在打开…' : kind === 'page' || kind === 'ui_dictionary' ? '编辑固定内容' : `新增${contentKinds[kind]}`}</button>
-      </form>}
-      <form className="filter-row" onSubmit={(event) => { event.preventDefault(); setPage(1); setFilter(draft) }}>
-        <Field label="搜索标题" type="search" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
-        <label className="field compact"><span className="label">语言</span><select disabled={!editingLocale || creating} value={editingLocale} onChange={(event) => setDraft({ ...draft, locale: event.target.value })}>
-          {languages.data && editorLanguages(languages.data, kind).map((item) => <option key={item.code} value={item.code}>{item.displayName}</option>)}
-        </select></label>
-        <label className="field compact"><span className="label">状态</span><select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
-          <option value="">全部状态</option><option value="empty">未录入</option><option value="draft">草稿</option><option value="published">已发布</option><option value="changed">有未发布修改</option><option value="unpublished">已下架</option>
-        </select></label>
-        <button type="submit">查询</button>
-        <button type="button" onClick={() => { setDraft(initialFilters); setFilter(initialFilters); setPage(1) }}>清空筛选</button>
-      </form>
-      <Feedback error={actionError} />
-      <Feedback error={list.error} retry={list.reload} status={list.pending ? '正在读取内容…' : undefined} />
-      {list.data && (list.data.items?.length ? <>
-        <TableRegion label={`${contentKinds[kind]}列表`}><table>
-          <thead><tr><th>内容名称</th><th>语言</th><th>状态</th><th>最近更新（UTC）</th><th>操作</th></tr></thead>
-          <tbody>{list.data.items.map((item) => <tr key={item.id}>
-            <td>{item.title || fixedPages[item.key as keyof typeof fixedPages] || item.key || '未命名内容'}</td>
-            <td>{languages.data?.languages?.find((language) => language.code === item.locale)?.displayName || item.locale}</td>
-            <td><span className={`badge ${item.status === 'published' ? 'published' : ''}`}>{statusNames[item.status] || '未录入'}</span></td>
-            <td>{timestamp(item.updatedAt?.startsWith('0001') ? '' : item.updatedAt)}</td>
-            <td><a href={editPath(kind, item.id, item.locale || locale)} onClick={(event) => followLink(event, navigate)}>编辑内容</a></td>
-          </tr>)}</tbody>
-        </table></TableRegion>
-        <Pagination result={list.data} change={setPage} />
-      </> : <p className="empty">{filter.q || filter.status ? '没有匹配内容，可清空筛选后查看。' : '此语言没有已录入内容，可从上方开始编辑。'}</p>)}
-    </section>
+      <section className="panel workspace-toolbar" aria-labelledby="content-filter-heading">
+        <div className="workspace-heading">
+          <h2 id="content-filter-heading">内容筛选</h2>
+          {canCreate && <form className="workspace-create" onSubmit={create}>
+            {kind === 'page' && <SelectField className="compact" label="固定页面" value={fixedKey} options={fixedPageOptions} onValueChange={setFixedKey} disabled={creating} />}
+            <button type="submit" className="primary" disabled={creating || !editingLocale}>{creating ? '正在打开…' : kind === 'page' || kind === 'ui_dictionary' ? '编辑固定内容' : `新增${contentKinds[kind]}`}</button>
+          </form>}
+        </div>
+        <form className="filter-row workspace-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setFilter(draft) }}>
+          <Field label="搜索标题" type="search" placeholder="输入标题关键词" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
+          <SelectField className="compact" label="语言" disabled={!editingLocale || creating} value={editingLocale}
+            options={languages.data ? languageOptions(editorLanguages(languages.data, kind)) : []}
+            onValueChange={(value) => setDraft({ ...draft, locale: value })} />
+          <SelectField className="compact" label="状态" value={draft.status} options={contentStatusOptions} onValueChange={(value) => setDraft({ ...draft, status: value })} />
+          <div className="workspace-filter-actions">
+            <button type="submit">查询</button>
+            <button type="button" className="quiet" onClick={() => { setDraft(initialFilters); setFilter(initialFilters); setPage(1) }}>清空筛选</button>
+          </div>
+        </form>
+        <Feedback error={actionError} />
+      </section>
+      <section className="panel workspace-records" aria-label="内容结果">
+        <Feedback error={list.error} retry={list.reload} status={list.pending ? '正在读取内容…' : undefined} />
+        {list.data && (list.data.items?.length ? <>
+          <TableRegion label={`${contentKinds[kind]}列表`}><table>
+            <thead><tr><th>内容名称</th><th>语言</th><th>状态</th><th>最近更新（UTC）</th><th>操作</th></tr></thead>
+            <tbody>{list.data.items.map((item) => <tr key={item.id}>
+              <td>{item.title || fixedPages[item.key as keyof typeof fixedPages] || item.key || '未命名内容'}</td>
+              <td>{languages.data?.languages?.find((language) => language.code === item.locale)?.displayName || item.locale}</td>
+              <td><span className="badge workspace-status" data-status={item.status}>{statusNames[item.status] || '未录入'}</span></td>
+              <td className="workspace-numeric">{timestamp(item.updatedAt?.startsWith('0001') ? '' : item.updatedAt)}</td>
+              <td><a className="workspace-row-link" href={editPath(kind, item.id, item.locale || locale)} onClick={(event) => followLink(event, navigate)}>编辑内容</a></td>
+            </tr>)}</tbody>
+          </table></TableRegion>
+          <div className="workspace-record-footer"><Pagination result={list.data} change={setPage} /></div>
+        </> : <p className="empty">{filter.q || filter.status ? '没有匹配内容，可清空筛选后查看。' : '此语言没有已录入内容，可从上方开始编辑。'}</p>)}
+      </section>
+    </div>
   )
 }
 
@@ -176,24 +201,36 @@ export function SitePage({ session, navigate }: Pick<EditorProps, 'session' | 'n
     }
   }
 
-  return <div className="stack">
+  return <div className="admin-page workspace-flow">
     <Feedback error={languages.error} retry={languages.reload} status={languages.pending ? '正在读取语言…' : undefined} />
     <Feedback error={error} />
-    {languages.data && <section className="panel stack">
-      {!locale && <p className="empty">请先在语言管理中登记站点语言。</p>}
-      <label className="field"><span className="label">内容语言</span><select disabled={!locale} value={locale} onChange={(event) => setLocale(event.target.value)}>{editorLanguages(languages.data, 'page').map((language) => <option key={language.code} value={language.code}>{language.displayName}</option>)}</select></label>
-      <div className="grid-fields">
-        <section className="subpanel stack"><h2>品牌、导航与页脚</h2><p>维护企业标志、站点颜色、当前语言导航、联系信息和版权。</p>
-          <button type="button" disabled={!locale || Boolean(editing)} onClick={() => void open('site_config', 'site', locale)}>编辑品牌与公共信息</button>
+    {languages.data && <>
+      <section className="panel site-language-bar" aria-label="配置语言">
+        <div className="site-language-summary">
+          <h2>站点内容</h2>
+          <p>{locale ? '品牌和首页按所选语言编辑。全站栏目适用于所有语言。' : '请先在语言管理中登记站点语言。'}</p>
+        </div>
+        <SelectField label="内容语言" disabled={!locale || Boolean(editing)} value={locale}
+          options={languageOptions(editorLanguages(languages.data, 'page'))} onValueChange={setLocale} />
+      </section>
+      <div className="site-action-grid">
+        <section className="panel site-action-card">
+          <div className="site-card-header"><span className="site-card-icon site-card-icon--brand" aria-hidden="true" /><span className="site-card-scope">当前语言</span></div>
+          <div><h2>品牌、导航与页脚</h2><p>维护企业标志、站点配色、导航、联系方式和版权。</p></div>
+          <button className="site-card-action" type="button" disabled={!locale || Boolean(editing)} onClick={() => void open('site_config', 'site', locale)}>{editing === 'site' ? '正在打开…' : '编辑品牌与公共信息'}</button>
         </section>
-        <section className="subpanel stack"><h2>首页</h2><p>维护当前语言的 Banner、业务介绍、服务流程及咨询入口。</p>
-          <button type="button" disabled={!locale || Boolean(editing)} onClick={() => void open('page', 'home', locale)}>编辑首页</button>
+        <section className="panel site-action-card">
+          <div className="site-card-header"><span className="site-card-icon site-card-icon--home" aria-hidden="true" /><span className="site-card-scope">当前语言</span></div>
+          <div><h2>首页</h2><p>维护首页横幅、业务介绍、服务流程和咨询入口。</p></div>
+          <button className="site-card-action" type="button" disabled={!locale || Boolean(editing)} onClick={() => void open('page', 'home', locale)}>{editing === 'home' ? '正在打开…' : '编辑首页'}</button>
         </section>
-        <section className="subpanel stack"><h2>全站栏目与顺序</h2><p>调整预设栏目的启用状态、导航顺序及首页模块顺序，发布后影响全部语言。</p>
-          <button type="button" disabled={Boolean(editing)} onClick={() => void open('site_config', 'global', 'und')}>编辑全站栏目</button>
+        <section className="panel site-action-card">
+          <div className="site-card-header"><span className="site-card-icon site-card-icon--layout" aria-hidden="true" /><span className="site-card-scope site-card-scope--global">全部语言</span></div>
+          <div><h2>全站栏目与顺序</h2><p>启停预设栏目，调整导航和首页模块的显示顺序。</p></div>
+          <button className="site-card-action" type="button" disabled={Boolean(editing)} onClick={() => void open('site_config', 'global', 'und')}>{editing === 'global' ? '正在打开…' : '编辑全站栏目'}</button>
         </section>
       </div>
-    </section>}
+    </>}
   </div>
 }
 
@@ -246,17 +283,40 @@ function PublicationHistory({ draft }: { draft: Draft }) {
 }
 
 /**
+ * 以只读列表展示不能作为独立官网页面打开的现行发布配置。
+ * @param props 当前已发布快照以及是否为词典内容。
+ * @returns 当前发布词典或栏目配置详情。
+ */
+function PublishedSettings({ publication, dictionary }: { publication: Publication; dictionary: boolean }) {
+  const { payload } = publication
+  return <details className="subpanel workspace-disclosure">
+    <summary>查看当前发布内容</summary>
+    <div className="stack module-body">
+      {dictionary ? <dl className="workspace-details-grid">{Object.entries(flattenDictionary(payload.dictionary ?? {})).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl> : <>
+        <h3>栏目顺序</h3>
+        <ul>{[...(payload.navigation ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map(({ key, enabled }) => <li key={key}>{siteSections[key as keyof typeof siteSections] || key} · {enabled ? '已启用' : '已停用'}</li>)}</ul>
+        {(payload.modules ?? []).length > 0 && <>
+          <h3>首页模块顺序</h3>
+          <ul>{[...payload.modules].sort((a, b) => a.sortOrder - b.sortOrder).map(({ id, title, enabled }) => <li key={id}>{title || id} · {enabled ? '已启用' : '已停用'}</li>)}</ul>
+        </>}
+      </>}
+    </div>
+  </details>
+}
+
+/**
  * 维护多语言词典键，允许用已录入语言建立空白翻译模板。
- * @param props 当前草稿、默认语言、词典内容和更新方法。
+ * @param props 当前草稿、默认语言、词典内容、校验提示和更新方法。
  * @returns 翻译键字段列表。
  */
-function DictionaryEditor({ draft, defaultLocale, value, change }: {
-  draft: Draft; defaultLocale: string; value: Record<string, string>; change: (value: Record<string, string>) => void
+function DictionaryEditor({ draft, defaultLocale, value, errors, change }: {
+  draft: Draft; defaultLocale: string; value: Record<string, string>; errors: Record<string, string>; change: (value: Record<string, string>) => void
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [name, setName] = useState('')
   const keys = Object.keys(value).sort()
+  const missingKey = errors.dictionary && keys.includes(errors.dictionary) ? errors.dictionary : ''
 
   /**
    * 从默认语言草稿读取所需键，保留当前语言已经填写的内容。
@@ -300,10 +360,13 @@ function DictionaryEditor({ draft, defaultLocale, value, change }: {
 
   return <section className="subpanel stack">
     <h3>界面翻译</h3>
+    {errors.dictionary && !missingKey && <p className="field-error">{errors.dictionary}</p>}
     <div><button type="button" onClick={() => void loadTemplate()} disabled={pending}>{pending ? '正在导入…' : '添加基础词典条目'}</button></div>
     <div className="filter-row"><Field label="新增翻译键" value={name} onChange={(event) => setName(event.target.value)} /><button type="button" onClick={addKey}>添加翻译键</button></div>
     <Feedback error={error} />
-    <div className="grid-fields">{keys.map((key) => <Field key={key} label={key} value={value[key]} maxLength={1500} onChange={(event) => change({ ...value, [key]: event.target.value })} />)}</div>
+    <div className="grid-fields">{keys.map((key) => <Field key={key} name={`dictionary.${key}`} label={key} value={value[key]} maxLength={1500}
+      error={errors[`dictionary.${key}`] || (key === missingKey ? '请补齐此界面翻译。' : undefined)}
+      onChange={(event) => change({ ...value, [key]: event.target.value })} />)}</div>
   </section>
 }
 
@@ -322,11 +385,13 @@ function DraftForm({ initial, defaultLocale, session, navigate, setDirty, reload
   const [busy, setBusy] = useState('')
   const [feedback, setFeedback] = useState<{ error?: string; status?: string; fields?: Record<string, string>; conflict?: boolean }>({})
   const [showHistory, setShowHistory] = useState(false)
+  const confirm = useConfirmation()
   const publicationKey = useRef<{ revision: number; key: string } | null>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
   const base = `/content/${encodeURIComponent(draft.id)}`
   const locale = encodeURIComponent(draft.locale)
+  const previewPath = `/preview/${encodeURIComponent(draft.id)}/${locale}`
   const global = draft.kind === 'site_config' && draft.locale === 'und'
   const dictionary = draft.kind === 'ui_dictionary'
   const contentTitle = values.title || fixedPages[draft.key as keyof typeof fixedPages] || contentKinds[draft.kind]
@@ -337,8 +402,13 @@ function DraftForm({ initial, defaultLocale, session, navigate, setDirty, reload
   useEffect(() => () => activeRequest.current?.abort(), [])
 
   useEffect(() => {
-    if (feedback.fields && Object.keys(feedback.fields).length) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [feedback.fields])
+    if (busy || !feedback.fields || !Object.keys(feedback.fields).length) return
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    for (let parent = invalid?.parentElement; parent && parent !== form.current; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true
+    }
+    invalid?.focus()
+  }, [busy, feedback.fields])
 
   /**
    * 更新本地草稿并保护导航时的未保存修改。
@@ -388,26 +458,50 @@ function DraftForm({ initial, defaultLocale, session, navigate, setDirty, reload
    * @returns {void} 无返回值。
    */
   function showFailure(error: unknown): void {
-    if (error instanceof ApiError && error.status === 409) {
-      setFeedback({ error: `${error.message} 当前输入已保留，可先复制改动再重新读取服务端版本。`, conflict: true, fields: error.fields })
+    const fields = error instanceof ApiError ? error.fields : undefined
+    if (error instanceof ApiError && error.status === 409 && (!error.code || error.code === 'revision_conflict')) {
+      setFeedback({ error: `${error.message} 当前输入已保留，可先复制改动再重新读取服务端版本。`, conflict: true, fields })
     } else {
-      setFeedback({ error: messageFor(error), fields: error instanceof ApiError ? error.fields : undefined })
+      setFeedback({ error: messageFor(error), fields })
     }
   }
 
   /**
+   * 确认放弃编辑区的本地内容，然后重新获取当前服务端草稿。
+   * @param trigger 发起确认的按钮。
+   * @returns 确认并刷新后结束。
+   */
+  async function reloadDraft(trigger: HTMLButtonElement): Promise<void> {
+    if (activeRequest.current) return
+    const confirmed = await confirm({
+      title: '重新读取草稿',
+      description: '将丢弃编辑框中的未保存内容。可先取消并复制需要保留的改动。',
+      actionLabel: '重新读取',
+      danger: true,
+      trigger,
+    })
+    if (!confirmed || !form.current || activeRequest.current) return
+    setDirty(false)
+    reload()
+  }
+
+  /**
    * 执行当前语言的发布、下架，或删除全部语言的稳定内容项。
-   * @param action 已确认的后台操作。
+   * @param action 待确认的后台操作。
+   * @param trigger 发起确认的按钮。
    * @returns 请求完成并刷新相应状态后结束。
    */
-  async function publicationAction(action: 'publish' | 'unpublish' | 'delete'): Promise<void> {
+  async function publicationAction(action: 'publish' | 'unpublish' | 'delete', trigger: HTMLButtonElement): Promise<void> {
+    if (activeRequest.current) return
     const language = global ? '全部语言' : draft.locale
-    const description = action === 'delete'
-      ? `删除「${contentTitle}」全部语言的内容？历史发布记录将保留。`
-      : action === 'publish'
-        ? `发布「${contentTitle}」版本 ${draft.revision}？影响范围：${language}。`
-        : `下架「${contentTitle}」？影响范围：${language}，公开入口将不可访问。`
-    if (activeRequest.current || !window.confirm(description)) return
+    const categoryImpact = draft.kind === 'category' ? '已发布的关联内容须先更换或清除分类，或下架后才能继续。' : ''
+    const messages = {
+      publish: { title: '发布内容', description: `将发布「${contentTitle}」版本 ${draft.revision}，影响范围为 ${language}。`, actionLabel: '确认发布' },
+      unpublish: { title: '下架内容', description: `「${contentTitle}」的 ${language} 公开入口将不可访问。${categoryImpact}`, actionLabel: '确认下架', danger: true },
+      delete: { title: '删除内容', description: `将删除「${contentTitle}」全部语言的内容。历史发布记录会保留。${categoryImpact}`, actionLabel: '确认删除', danger: true },
+    }
+    const confirmed = await confirm({ ...messages[action], trigger })
+    if (!confirmed || !form.current || activeRequest.current) return
     const controller = new AbortController()
     activeRequest.current = controller
     setBusy(action)
@@ -447,56 +541,60 @@ function DraftForm({ initial, defaultLocale, session, navigate, setDirty, reload
 
   const errors = feedback.fields ?? {}
   return (
-    <div className="stack">
-      <section className="panel stack" aria-label="草稿与发布">
-        <div className="action-row">
-          <span className="badge">{draft.revision ? `草稿版本 ${draft.revision}` : '尚无草稿'}</span>
-          <span className={`badge ${draft.publication ? 'published' : ''}`}>{draft.publication ? (unpublished ? '有未发布修改' : '已发布') : draft.status === 'unpublished' ? '已下架' : '当前未发布'}</span>
-          {dirty && <span className="badge">存在未保存的修改</span>}
+    <div className="workspace-flow">
+      <section className="panel workspace-release" aria-label="草稿与发布">
+        <div className="workspace-heading">
+          <h2>发布状态</h2>
+          <div className="workspace-status-group">
+            <span className="badge workspace-status" data-status="draft">{draft.revision ? `草稿版本 ${draft.revision}` : '尚无草稿'}</span>
+            <span className="badge workspace-status" data-status={draft.publication ? (unpublished ? 'changed' : 'published') : draft.status}>{draft.publication ? (unpublished ? '有未发布修改' : '已发布') : draft.status === 'unpublished' ? '已下架' : '当前未发布'}</span>
+            {dirty && <span className="badge workspace-status" data-status="changed">存在未保存的修改</span>}
+          </div>
         </div>
-        {draft.publication && <p className="muted">当前公开版本 {draft.publication.draftRevision} · {timestamp(draft.publication.publishedAt)} UTC · {draft.publication.payload.title || contentTitle}</p>}
+        {draft.publication && <p className="muted workspace-numeric">当前发布版本 {draft.publication.draftRevision} · {timestamp(draft.publication.publishedAt)} UTC · {draft.publication.payload.title || contentTitle}</p>}
         <div className="action-row">
-          {draft.revision > 0 && !dirty && !global && !dictionary && session.capabilities.includes('content.preview') && <a className="button-link" href={`/preview/${encodeURIComponent(draft.id)}/${locale}?revision=${draft.revision}`} target="_blank" rel="noopener noreferrer">预览草稿（新窗口）</a>}
-          {canPublish && <button type="button" className="primary" disabled={!draft.revision || dirty || Boolean(busy)} onClick={() => void publicationAction('publish')}>{busy === 'publish' ? '正在发布…' : `发布${global ? '全站配置' : '该语言'}`}</button>}
-          {canPublish && draft.publication && <button type="button" disabled={Boolean(busy)} onClick={() => void publicationAction('unpublish')}>下架该版本</button>}
-          {session.capabilities.includes('content.delete') && ['service', 'product', 'article', 'category', 'job'].includes(draft.kind) && <button type="button" className="danger" disabled={dirty || Boolean(busy)} onClick={() => void publicationAction('delete')}>删除内容</button>}
+          {draft.revision > 0 && !dirty && !global && !dictionary && session.capabilities.includes('content.preview') && <a className="button-link" href={`${previewPath}?revision=${draft.revision}`} target="_blank" rel="noopener noreferrer">预览草稿（新窗口）</a>}
+          {draft.publication && !global && !dictionary && session.capabilities.includes('content.preview') && <a className="button-link" href={`${previewPath}?publication=${encodeURIComponent(draft.publication.id)}`} target="_blank" rel="noopener noreferrer">查看当前发布内容（新窗口）</a>}
+          {canPublish && <button type="button" className="primary" disabled={!draft.revision || dirty || Boolean(busy)} onClick={(event) => void publicationAction('publish', event.currentTarget)}>{busy === 'publish' ? '正在发布…' : `发布${global ? '全站配置' : '该语言'}`}</button>}
+          {canPublish && draft.publication && <button type="button" disabled={Boolean(busy)} onClick={(event) => void publicationAction('unpublish', event.currentTarget)}>下架该版本</button>}
+          {session.capabilities.includes('content.delete') && ['service', 'product', 'article', 'category', 'job'].includes(draft.kind) && <button type="button" className="danger" disabled={dirty || Boolean(busy)} onClick={(event) => void publicationAction('delete', event.currentTarget)}>删除内容</button>}
           <button type="button" onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory}>{showHistory ? '收起发布记录' : '查看发布记录'}</button>
         </div>
+        {draft.publication && (global || dictionary) && <PublishedSettings publication={draft.publication} dictionary={dictionary} />}
         {showHistory && <PublicationHistory draft={draft} />}
         <Feedback error={feedback.error} status={feedback.status} />
-        {feedback.conflict && <div><button type="button" onClick={() => {
-          if (!window.confirm('重新读取会丢弃当前编辑框中的未保存内容，确定继续吗？')) return
-          setDirty(false)
-          reload()
-        }}>重新读取服务端版本</button></div>}
+        {feedback.conflict && <div><button type="button" onClick={(event) => void reloadDraft(event.currentTarget)}>重新读取服务端版本</button></div>}
         {Object.keys(errors).length > 0 && <ul className="field-error">{Object.entries(errors).map(([field, error]) => <li key={field}>{error}</li>)}</ul>}
       </section>
-      <form className="panel form-stack" onSubmit={save} ref={form}>
+      <form className="panel workspace-editor form-stack" onSubmit={save} ref={form}>
         <fieldset className="form-stack form-fields" disabled={Boolean(busy) || !canWrite}>
         {global ? <>
-          <NavigationFields global value={values.navigation} change={(navigation) => change({ ...values, navigation })} />
-          <ModuleFields global referenceLocale={defaultLocale} value={values.modules} session={session} change={(modules) => change({ ...values, modules })} />
-        </> : dictionary ? <DictionaryEditor draft={draft} defaultLocale={defaultLocale} value={values.dictionary} change={(dictionary) => change({ ...values, dictionary })} /> : <>
-          <div className="grid-fields">
-            <Field label="标题" name="title" maxLength={160} value={values.title} error={errors.title} onChange={(event) => change({ ...values, title: event.target.value })} />
-            <Field label="展示顺序" type="number" value={values.sortOrder} onChange={(event) => change({ ...values, sortOrder: event.target.valueAsNumber || 0 })} />
-          </div>
-          <TextArea label="摘要" name="summary" rows={3} maxLength={600} value={values.summary} error={errors.summary} onChange={(event) => change({ ...values, summary: event.target.value })} />
-          <BodyEditor value={values.body} error={errors.body} change={(body) => change({ ...values, body })} />
-          {['article', 'product'].includes(draft.kind) && <Field label="分类内容编号" value={values.categoryId} error={errors.categoryId} onChange={(event) => change({ ...values, categoryId: event.target.value })} />}
-          {draft.kind === 'job' && <label className="check"><input type="checkbox" checked={values.open} onChange={(event) => change({ ...values, open: event.target.checked })} />接受应聘登记</label>}
-          <BusinessFields kind={draft.kind} value={values} session={session} change={change} />
-          {draft.kind === 'site_config' && <NavigationFields global={false} value={values.navigation} change={(navigation) => change({ ...values, navigation })} />}
+          <NavigationFields global value={values.navigation} error={errors.navigation} change={(navigation) => change({ ...values, navigation })} />
+          <ModuleFields global referenceLocale={defaultLocale} value={values.modules} session={session} errors={errors} change={(modules) => change({ ...values, modules })} />
+        </> : dictionary ? <DictionaryEditor draft={draft} defaultLocale={defaultLocale} value={values.dictionary} errors={errors} change={(dictionary) => change({ ...values, dictionary })} /> : <>
+          <section className="stack workspace-editor-section">
+            <h2>基础内容</h2>
+            <div className="workspace-title-fields">
+              <Field label="标题" name="title" maxLength={160} value={values.title} error={errors.title} onChange={(event) => change({ ...values, title: event.target.value })} />
+              <Field label="展示顺序" name="sortOrder" type="number" value={values.sortOrder} error={errors.sortOrder} onChange={(event) => change({ ...values, sortOrder: event.target.valueAsNumber || 0 })} />
+            </div>
+            <TextArea label="摘要" name="summary" rows={3} maxLength={600} value={values.summary} error={errors.summary} onChange={(event) => change({ ...values, summary: event.target.value })} />
+            <BodyEditor value={values.body} error={errors.body} session={session} change={(body) => change({ ...values, body })} />
+            {['article', 'product'].includes(draft.kind) && <Field label="分类内容编号" name="categoryId" value={values.categoryId} error={errors.categoryId} onChange={(event) => change({ ...values, categoryId: event.target.value })} />}
+            {draft.kind === 'job' && <label className="check"><input type="checkbox" checked={values.open} onChange={(event) => change({ ...values, open: event.target.checked })} />接受应聘登记</label>}
+          </section>
+          <BusinessFields kind={draft.kind} value={values} session={session} errors={errors} change={change} />
+          {draft.kind === 'site_config' && <NavigationFields global={false} value={values.navigation} error={errors.navigation} change={(navigation) => change({ ...values, navigation })} />}
           <section className="subpanel stack">
             <h3>图片与搜索摘要</h3>
-            <AssetField label="封面图片" value={values.coverId} alt={values.coverAlt} session={session} change={(coverId) => change({ ...values, coverId })} />
-            <Field label="封面图片替代文本" maxLength={300} value={values.coverAlt} onChange={(event) => change({ ...values, coverAlt: event.target.value })} />
-            <Field label="SEO 标题" maxLength={160} value={values.seoTitle} onChange={(event) => change({ ...values, seoTitle: event.target.value })} />
-            <TextArea label="SEO 描述" maxLength={350} rows={3} value={values.seoDescription} onChange={(event) => change({ ...values, seoDescription: event.target.value })} />
+            <AssetField label="封面图片" value={values.coverId} alt={values.coverAlt} session={session} error={errors.coverId} change={(coverId) => change({ ...values, coverId })} />
+            <Field label="封面图片替代文本" name="coverAlt" maxLength={300} value={values.coverAlt} error={errors.coverAlt} onChange={(event) => change({ ...values, coverAlt: event.target.value })} />
+            <Field label="SEO 标题" name="seoTitle" maxLength={160} value={values.seoTitle} error={errors.seoTitle} onChange={(event) => change({ ...values, seoTitle: event.target.value })} />
+            <TextArea label="SEO 描述" name="seoDescription" maxLength={350} rows={3} value={values.seoDescription} error={errors.seoDescription} onChange={(event) => change({ ...values, seoDescription: event.target.value })} />
           </section>
-          {draft.kind !== 'site_config' && <ModuleFields value={values.modules} session={session} change={(modules) => change({ ...values, modules })} />}
+          {draft.kind !== 'site_config' && <ModuleFields value={values.modules} session={session} errors={errors} change={(modules) => change({ ...values, modules })} />}
         </>}
-        <div><button type="submit" className="primary">{busy === 'save' ? '正在保存…' : '保存草稿'}</button></div>
+        <div className="workspace-save-actions"><button type="submit" className="primary">{busy === 'save' ? '正在保存…' : '保存草稿'}</button></div>
         </fieldset>
       </form>
     </div>
@@ -534,12 +632,12 @@ export function ContentEditor(options: EditorProps) {
     : choices
   const back = options.kind === 'site_config' ? '/admin/site' : `/admin/content/${options.kind}`
 
-  return <div className="stack">
-    <div className="filter-row">
-      <a className="button-link" href={back} onClick={(event) => followLink(event, options.navigate)}>返回{options.kind === 'site_config' ? '站点配置' : '内容列表'}</a>
-      <label className="field compact"><span className="label">编辑语言</span><select value={current} onChange={(event) => {
-        options.navigate(editPath(options.kind, options.id, event.target.value))
-      }}>{localeChoices.map((language) => <option key={language.code} value={language.code}>{language.displayName}{!language.enabled && language.code !== 'und' ? '（未启用）' : ''}</option>)}</select></label>
+  return <div className="admin-page workspace-flow">
+    <div className="workspace-editor-toolbar">
+      <a className="button-link workspace-back-link" href={back} onClick={(event) => followLink(event, options.navigate)}>返回{options.kind === 'site_config' ? '站点配置' : '内容列表'}</a>
+      <SelectField className="compact" label="编辑语言" value={current} disabled={!current} options={languageOptions(localeChoices)} onValueChange={(value) => {
+        options.navigate(editPath(options.kind, options.id, value))
+      }} />
     </div>
     {current ? <EditorLanguage key={current} options={options} current={current} defaultLocale={languages.data.defaultLocale} />
       : <p className="empty">请先在语言管理中登记站点语言。</p>}

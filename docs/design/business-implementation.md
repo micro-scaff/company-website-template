@@ -6,7 +6,7 @@
 
 - 管理员维护账号、语言与站点运行设置，并负责发布、下架、删除及留资管理。内容编辑维护草稿、预览和上传图片。后台接口按当前数据库中的角色和账号状态判断权限。
 - 示例站点简体中文为默认语言，同时提供英语和西班牙语。发布及站点选择以接口返回的启用语言为依据。目标译文缺失、栏目关闭、内容下架或语言停用时返回 HTTP 404。语言切换保留目标语言及栏目返回入口。
-- 咨询、合作和应聘采用预设字段。合作要求公司、地区和合作说明，应聘关联有效岗位并展示文字投递说明。电话与邮箱至少填写一个。支持可选的隐私确认文案。
+- 咨询、合作和应聘采用预设字段。合作要求公司、地区和合作说明，招聘列表可选择当页的在招岗位，岗位详情会自动关联对应岗位。电话与邮箱至少填写一个。支持可选的隐私确认文案。
 - 官网动态 SSR，公开 API 与预览不缓存业务数据。未配置服务地址的本地官网保留原静态骨架。图片由 Go 按当前公开引用提供，草稿图片和预览有独立会话检查。
 
 ## 跨应用契约
@@ -27,7 +27,11 @@
 
 `Content` 为 `{id,kind,key,locale,payload,availableLocales,publishedAt}`。内容类型为 `service`、`product`、`article`、`job`、`page`、`category`、`site_config`、`ui_dictionary`；固定页面键为 `home`、`about`、`contact`、`partners`、`careers`。接口允许为配置内容提供系统保留的 `und` 语言。栏目使用 `home`、`services`、`products`、`about`、`news`、`contact`、`partners`、`careers`。
 
-通用 payload 为 `{title,summary,body,seoTitle,seoDescription,sortOrder,coverId,coverAlt,categoryId,open,fields,modules,navigation,dictionary}`，按类型使用。正文使用安全文本标记支持标题、列表、粗体和链接。`fields` 是受对应类型限制的字符串映射。模块为 `{id,type,title,body,assetId,mobileAssetId,linkLabel,href,sortOrder,enabled,items}`，条目为 `{title,body,assetId,href,contentId}`。`brand.fields` 提供 `companyName`、`logoId`、`faviconId`、`primaryColor`、`email`、`phone`、`address`、`copyright`、`filing`、`privacyText`、`privacyUrl` 及配置的多条联系信息。公开图片地址为 `/media/{id}`。全局配置决定栏目和已匹配的首页模块的启停及相对顺序。语言级导航版面仅覆盖显示文字、地址和打开方式。
+通用 payload 为 `{title,summary,body,seoTitle,seoDescription,sortOrder,coverId,coverAlt,categoryId,open,fields,contacts,modules,navigation,dictionary}`，按类型使用。正文的受限文本标记支持标题、列表、粗体和链接。独立一行的 `![替代文字](/media/资源ID)` 引用已上传的正文图片，引用关系随草稿和发布记录保存。预览通过受保护的媒体路径读取，公开访问按当前发布引用判断。`fields` 是受对应类型限制的字符串映射。
+
+模块为 `{id,type,title,body,assetId,mobileAssetId,linkLabel,href,sortOrder,enabled,items}`，条目为 `{title,body,assetId,href,contentId}`。全局配置决定栏目和已匹配的首页模块的启停及相对顺序。语言级导航版面仅覆盖显示文字、地址和打开方式。
+
+`brand.fields` 提供企业名称、Logo、网站图标、主色、联系方式、版权、备案和隐私信息等原有字段。语言级品牌配置还可设置 `contacts` 数组，条目字段为 `{name,region,phone,email,address,mapUrl,qrId}`。官网按照数组顺序展示，既有联系方式继续读取。
 
 ### 后台接口
 
@@ -48,6 +52,8 @@
 | `GET /leads/{type}`、`GET /leads/{type}/{id}`、`GET /leads/{type}/export` | 分页、详情和 Excel。查询 `from`、`to`、`q`，时间左闭右开 |
 
 留资使用 `consultation`、`partnership`、`application` 三个类型。请求 `{locale,sourcePath,relatedId,name,phone,email,company,country,intent,message,privacyAccepted}`。留资返回同名业务字段并添加 `{id,type,createdAt}`。访客创建响应仅有提交结果和 ID。
+
+管理台通过 `/preview/{id}/{locale}?revision={revision}` 预览草稿，通过 `?publication={publicationId}` 查看同一语言的当前生效记录。两种模式均使用后台会话并禁止收录。已下架或被新版替代的发布 ID 返回 404。
 
 Go 按直接连接地址计入登录和留资限流。经同一个反向代理转发的请求共享额度，可信代理来源识别随部署阶段配置和验证。
 

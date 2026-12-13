@@ -28,6 +28,8 @@
 .website-prose { max-width: 74ch; white-space: pre-wrap; }
 .website-prose ul { margin: 0 0 14px; padding-inline-start: 1.5rem; list-style: disc; }
 .website-prose a { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
+.website-prose-image { margin: 0 0 14px; }
+.website-prose-image img { display: block; width: 100%; height: auto; border-radius: 10px; }
 .website-prose + .website-facts { margin-top: 22px; }
 .website-cover, .website-card-image, .website-module-image, .website-banner-image {
   display: block;
@@ -83,7 +85,8 @@
 .website-card time, .website-form .website-field-help { color: var(--muted); font-size: 14px; }
 .website-contacts { font-style: normal; line-height: 1.75; overflow-wrap: anywhere; }
 .website-contacts a { text-underline-offset: 3px; }
-.website-qr { width: min(100%, 130px); height: auto; }
+.website-contact-entry + .website-contact-entry { margin-block-start: 12px; }
+.website-qr { width: min(100%, 130px); height: auto; aspect-ratio: 1; object-fit: contain; }
 .website-facts { display: grid; grid-template-columns: minmax(100px, auto) minmax(0, 1fr); gap: 0 16px; max-width: 74ch; }
 .website-facts dt, .website-facts dd { margin: 0; padding: 8px 0; border-block-end: 1px solid var(--border-subtle); }
 .website-facts dt { font-weight: 700; }

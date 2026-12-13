@@ -7,17 +7,20 @@ export const adminApiPath = '/api/v1/admin'
 export class ApiError extends Error {
   readonly status: number
   readonly fields: Record<string, string>
+  readonly code?: string
 
   /**
    * 保留可定位到表单字段的服务端错误。
    * @param status HTTP 状态代码。
    * @param message 可显示的提示内容。
    * @param fields 字段路径与错误说明。
+   * @param code 服务端稳定的错误标识。
    */
-  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+  constructor(status: number, message: string, fields: Record<string, string> = {}, code?: string) {
     super(message)
     this.status = status
     this.fields = fields
+    this.code = code
   }
 }
 
@@ -45,7 +48,7 @@ async function request(path: string, options: RequestInit, csrfToken?: string): 
     window.dispatchEvent(new Event('admin:session-expired'))
   }
   const fallback = response.status === 403 ? '当前账号没有此项操作权限。' : '请求失败，请稍后重试。'
-  throw new ApiError(response.status, data?.error?.message || fallback, data?.error?.fields)
+  throw new ApiError(response.status, data?.error?.message || fallback, data?.error?.fields, data?.error?.code)
 }
 
 /**

@@ -118,8 +118,8 @@ func (service *Service) publish(ctx context.Context, id, locale string, revision
 			}
 		}
 	}
-	assets := payloadAssets(payload)
-	if err := validateAssets(ctx, tx, assets); err != nil {
+	assets, err := validateAssets(ctx, tx, payload)
+	if err != nil {
 		return nil, err
 	}
 	references, err := validateRelations(ctx, tx, locale, payload)

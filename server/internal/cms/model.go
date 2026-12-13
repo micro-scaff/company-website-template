@@ -5,6 +5,7 @@ package cms
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -23,6 +24,7 @@ var (
 	localePattern = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 	keyPattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,79}$`)
 	colorPattern  = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+	bodyImage     = regexp.MustCompile(`^[\t ]*!\[[^\]\r\n]{0,300}\]\(/media/([A-Z2-7]{26})\)[\t ]*$`)
 	contentKinds  = []string{"service", "product", "article", "job", "page", "category", "site_config", "ui_dictionary"}
 	sectionKeys   = []string{"home", "services", "products", "about", "news", "contact", "partners", "careers"}
 	pageKeys      = []string{"home", "about", "contact", "partners", "careers"}
@@ -114,7 +116,20 @@ type Module struct {
 }
 
 /*
-Payload 是按内容类型校验和发布的编辑数据。正文使用纯文本段落格式。
+Contact 描述按语言维护的办公地点或联络方式，顺序由其在列表中的位置决定。
+*/
+type Contact struct {
+	Name    string `json:"name,omitempty"`
+	Region  string `json:"region,omitempty"`
+	Phone   string `json:"phone,omitempty"`
+	Email   string `json:"email,omitempty"`
+	Address string `json:"address,omitempty"`
+	MapURL  string `json:"mapUrl,omitempty"`
+	QRID    string `json:"qrId,omitempty"`
+}
+
+/*
+Payload 是按内容类型校验和发布的编辑数据。正文使用受限文本标记。
 */
 type Payload struct {
 	Title          string            `json:"title"`
@@ -128,6 +143,7 @@ type Payload struct {
 	CategoryID     string            `json:"categoryId"`
 	Open           bool              `json:"open"`
 	Fields         map[string]string `json:"fields"`
+	Contacts       []Contact         `json:"contacts,omitempty"`
 	Modules        []Module          `json:"modules"`
 	Navigation     []Navigation      `json:"navigation"`
 	Dictionary     map[string]any    `json:"dictionary"`
@@ -254,9 +270,19 @@ func validatePayload(kind, key string, payload Payload, publishing bool) error {
 	if utf8.RuneCountInString(payload.Body) > 30000 {
 		fields["body"] = "正文最多 30000 字符。"
 	}
-	if utf8.RuneCountInString(payload.Summary) > 600 || utf8.RuneCountInString(payload.SEODescription) > 350 ||
-		utf8.RuneCountInString(payload.SEOTitle) > 160 || utf8.RuneCountInString(payload.CoverAlt) > 300 {
-		fields["summary"] = "请缩短摘要、SEO 信息或替代文本。"
+	for _, field := range []struct {
+		name  string
+		value string
+		limit int
+	}{
+		{"summary", payload.Summary, 600},
+		{"seoTitle", payload.SEOTitle, 160},
+		{"seoDescription", payload.SEODescription, 350},
+		{"coverAlt", payload.CoverAlt, 300},
+	} {
+		if utf8.RuneCountInString(field.value) > field.limit {
+			fields[field.name] = fmt.Sprintf("此字段最多 %d 字符。", field.limit)
+		}
 	}
 	if payload.CategoryID != "" && kind != "article" && kind != "product" {
 		fields["categoryId"] = "该内容类型不支持分类。"
@@ -274,6 +300,13 @@ func validatePayload(kind, key string, payload Payload, publishing bool) error {
 	}
 	if !validLink(payload.Fields["privacyUrl"]) {
 		fields["fields.privacyUrl"] = "隐私说明链接须为站内地址或 HTTP(S) 外链。"
+	}
+	if len(payload.Contacts) > 20 || len(payload.Contacts) > 0 && (kind != "site_config" || key != "site") {
+		fields["contacts"] = "每种语言的品牌配置最多支持 20 条联系方式。"
+	} else {
+		for index, contact := range payload.Contacts {
+			validateContact(contact, index, fields)
+		}
 	}
 	if date := payload.Fields["publishedDate"]; date != "" {
 		if _, err := time.Parse(time.DateOnly, date); err != nil {
@@ -327,4 +360,36 @@ func validatePayload(kind, key string, payload Payload, publishing bool) error {
 		return &api.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_payload", Message: "请检查内容字段。", Fields: fields}
 	}
 	return nil
+}
+
+/*
+validateContact 检查联系方式字段长度及地址跳转目标。
+  - contact 为当前联系信息。
+  - index 为联系方式在草稿数组中的位置。
+  - fields 收集按字段路径定位的错误。
+*/
+func validateContact(contact Contact, index int, fields map[string]string) {
+	prefix := fmt.Sprintf("contacts.%d.", index)
+	for _, field := range []struct {
+		name  string
+		value string
+		limit int
+	}{
+		{"name", contact.Name, 120},
+		{"region", contact.Region, 100},
+		{"phone", contact.Phone, 80},
+		{"email", contact.Email, 254},
+		{"address", contact.Address, 300},
+		{"mapUrl", contact.MapURL, 1000},
+	} {
+		if utf8.RuneCountInString(field.value) > field.limit {
+			fields[prefix+field.name] = fmt.Sprintf("此字段最多 %d 字符。", field.limit)
+		}
+	}
+	if !validLink(contact.MapURL) || strings.HasPrefix(contact.MapURL, "#") {
+		fields[prefix+"mapUrl"] = "地址链接须为站内地址或 HTTP(S) 外链。"
+	}
+	if contact.MapURL != "" && strings.TrimSpace(contact.Address) == "" {
+		fields[prefix+"address"] = "设置地址链接时，请填写办公地址。"
+	}
 }

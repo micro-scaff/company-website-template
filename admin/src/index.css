@@ -1,58 +1,123 @@
-/* 管理端的全局字体、颜色与可访问表单基础样式。 */
+/* 管理台的主题令牌、字体和基本交互控件。 */
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
   line-height: 1.55;
   color-scheme: light;
-  color: #0f172a;
-  background: #f6f8fb;
+  color: var(--ink);
+  background: var(--canvas);
+  --canvas: #f3f6fa;
   --paper: #fff;
-  --ink: #0f172a;
-  --muted: #475569;
-  --line: #dbe2ea;
-  --accent: #0369a1;
-  --accent-hover: #075985;
-  --danger: #991b1b;
-  --danger-bg: #fef2f2;
+  --ink: #16243a;
+  --muted: #51627a;
+  --line: #dbe3ed;
+  --control-line: #7789a2;
+  --accent: #2857c5;
+  --accent-hover: #2046a5;
+  --accent-tint: #eaf0ff;
+  --surface-subtle: #f7f9fc;
+  --focus: #2857c5;
+  --danger: #9f2626;
+  --danger-bg: #fff1f0;
+  --success: #17604a;
+  --success-bg: #eaf7f1;
+  --warning: #795019;
+  --warning-bg: #fff5e5;
+  --nav-bg: #101c30;
+  --nav-ink: #f2f5fa;
+  --nav-muted: #a5b4c8;
+  --nav-active: #243956;
+  --nav-focus: #abc3ff;
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --surface-shadow: 0 1px 2px #16243a08;
+  --overlay-shadow: 0 12px 32px #16243a24, 0 2px 8px #16243a12;
+  --transition-fast: 150ms ease;
 }
+
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
-a { color: var(--accent-hover); }
+a { color: var(--accent-hover); text-underline-offset: .2em; }
 p { margin: 0; }
 h1, h2, h3 { line-height: 1.24; overflow-wrap: anywhere; }
-h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 20px; }
-h2 { font-size: 1.25rem; margin: 0 0 12px; }
+h1 { font-size: clamp(1.5rem, calc(1rem + 1.5vw), 2rem); letter-spacing: -.035em; margin: 0 0 24px; }
+h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 12px; }
 h3 { font-size: 1.0625rem; margin: 0; }
 button, input, select, textarea { font: inherit; }
+
 button, .button-link {
   appearance: none;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--ink);
-  padding: 8px 13px;
-  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
-button:hover:not(:disabled), .button-link:hover { border-color: var(--accent); }
-button:disabled { opacity: .65; cursor: default; }
+
+button:hover:not(:disabled), .button-link:hover { border-color: var(--accent); background: var(--surface-subtle); }
+button:active:not(:disabled), .button-link:active { background: var(--accent-tint); }
+button:disabled { opacity: .58; cursor: not-allowed; }
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible,
-textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-button.primary, .button-link.primary { background: var(--accent); border-color: var(--accent); color: white; font-weight: 650; }
-button.primary:hover:not(:disabled), .button-link.primary:hover { background: var(--accent-hover); }
+textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.primary, .button-link.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); font-weight: 650; }
+button.primary:hover:not(:disabled), .button-link.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button.danger { color: var(--danger); }
-button.quiet { background: transparent; }
+button.danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+button.quiet { background: transparent; border-color: transparent; }
+button.quiet:hover:not(:disabled) { border-color: transparent; background: var(--surface-subtle); }
+
 input:not([type="checkbox"]), select, textarea {
   width: 100%;
-  border-radius: 8px;
-  border: 1px solid #94a3b8;
-  padding: 9px 11px;
+  min-width: 0;
   min-height: 44px;
-  background: white;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-line);
+  padding: 9px 12px;
+  background: var(--paper);
   color: var(--ink);
 }
-input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--accent); }
+
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input:disabled, select:disabled, textarea:disabled { background: var(--surface-subtle); color: var(--muted); cursor: not-allowed; }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--accent); }
+input[type="file"] { padding: 5px; }
+input::file-selector-button {
+  margin-inline-end: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
 textarea { resize: vertical; }
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
 small { color: var(--muted); }
+
+.admin-icon { display: block; width: 20px; height: 20px; flex: 0 0 auto; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --transition-fast: 0ms; }
+}

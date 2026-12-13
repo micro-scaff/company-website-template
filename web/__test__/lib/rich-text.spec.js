@@ -23,3 +23,16 @@ test("行内格式保留原始样式字符串和文本，交给渲染层检查�
     { kind: "link", text: "链接", href: "https://example.invalid", raw: "[链接](https://example.invalid)" },
   ]);
 });
+
+test("正文只接受整行的站内已上传图片格式", () => {
+  const assetId = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const marker = `![办公图片](/media/${assetId})`;
+  const external = "![外链](https://example.invalid/image.png)";
+  assert.deepEqual(textBlocks(`开头\r\n${marker}\r\n${external}`, true), [
+    { kind: "paragraph", text: "开头" },
+    { kind: "image", alt: "办公图片", assetId },
+    { kind: "paragraph", text: external },
+  ]);
+  assert.deepEqual(textBlocks(marker), [{ kind: "paragraph", text: marker }]);
+  assert.deepEqual(inlineText(external), [{ kind: "text", text: external }]);
+});

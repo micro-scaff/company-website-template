@@ -9,6 +9,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -196,8 +198,8 @@ func (service *Service) saveDraft(ctx context.Context, id, locale string, revisi
 	if err := validatePayload(kind, key, payload, false); err != nil {
 		return Draft{}, err
 	}
-	assets := payloadAssets(payload)
-	if err := validateAssets(ctx, tx, assets); err != nil {
+	assets, err := validateAssets(ctx, tx, payload)
+	if err != nil {
 		return Draft{}, err
 	}
 	raw, err := json.Marshal(payload)
@@ -252,52 +254,72 @@ func revisionConflict() error {
 }
 
 /*
-payloadAssets 提取内容中被引用的图片标识。
+payloadAssetFields 提取正文、联系方式及其他内容中引用的图片。
   - payload 为草稿或发布快照。
 
-返回去重后的资源 ID。
+返回以资源 ID 索引的字段路径，便于检查公开引用及定位错误。
 */
-func payloadAssets(payload Payload) []string {
-	assets := make([]string, 0)
-	for _, id := range []string{payload.CoverID, payload.Fields["logoId"], payload.Fields["faviconId"], payload.Fields["contactQrId"]} {
-		if id != "" {
-			assets = append(assets, id)
+func payloadAssetFields(payload Payload) map[string]string {
+	fields := make(map[string]string)
+	add := func(id, field string) {
+		if id != "" && fields[id] == "" {
+			fields[id] = field
 		}
 	}
-	for _, module := range payload.Modules {
-		for _, id := range []string{module.AssetID, module.MobileAssetID} {
-			if id != "" {
-				assets = append(assets, id)
-			}
+	add(payload.CoverID, "coverId")
+	for _, key := range []string{"logoId", "faviconId", "contactQrId"} {
+		add(payload.Fields[key], "fields."+key)
+	}
+	for line := range strings.SplitSeq(payload.Body, "\n") {
+		if match := bodyImage.FindStringSubmatch(strings.TrimSuffix(line, "\r")); match != nil {
+			add(match[1], "body")
 		}
-		for _, entry := range module.Items {
+	}
+	for index, contact := range payload.Contacts {
+		if contact.QRID != "" {
+			add(contact.QRID, fmt.Sprintf("contacts.%d.qrId", index))
+		}
+	}
+	for index, module := range payload.Modules {
+		prefix := fmt.Sprintf("modules.%d.", index)
+		add(module.AssetID, prefix+"assetId")
+		add(module.MobileAssetID, prefix+"mobileAssetId")
+		for position, entry := range module.Items {
 			if entry.AssetID != "" {
-				assets = append(assets, entry.AssetID)
+				add(entry.AssetID, fmt.Sprintf("%sitems.%d.assetId", prefix, position))
 			}
 		}
 	}
-	slices.Sort(assets)
-	return slices.Compact(assets)
+	return fields
 }
 
 /*
 validateAssets 确认草稿及快照只引用已上传的存在资源。
   - ctx 控制数据库请求。
   - tx 为当前保存或发布事务。
-  - assets 为需核对的资源标识。
+  - payload 为待保存或发布的内容。
+
+返回按稳定顺序锁定的图片 ID，或带具体字段的校验错误。
 */
-func validateAssets(ctx context.Context, tx *sql.Tx, assets []string) error {
+func validateAssets(ctx context.Context, tx *sql.Tx, payload Payload) ([]string, error) {
+	fields := payloadAssetFields(payload)
+	assets := slices.Sorted(maps.Keys(fields))
+	problems := make(map[string]string)
 	for _, id := range assets {
 		var resource string
 		err := tx.QueryRowContext(ctx, "SELECT id FROM media_assets WHERE id=? FOR SHARE", id).Scan(&resource)
 		if errors.Is(err, sql.ErrNoRows) {
-			return &api.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_media", Message: "内容关联的图片不存在。", Fields: map[string]string{"coverId": id}}
+			problems[fields[id]] = "图片不存在，请重新选择或上传。"
+			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	if len(problems) > 0 {
+		return nil, &api.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_media", Message: "内容关联的图片不存在。", Fields: problems}
+	}
+	return assets, nil
 }
 
 /*

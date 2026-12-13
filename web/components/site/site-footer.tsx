@@ -28,6 +28,7 @@ import {
 export async function SiteFooter({ site, locales }: { site?: SiteData; locales?: readonly string[] }) {
   const t = await getTranslations("Common");
   const page = await getTranslations("Pages");
+  const sections = await getTranslations("Sections");
   const items = site?.navigation?.filter(({ enabled, key }) => enabled && isSectionKey(key))
     .map(({ key, label, ...item }) => ({ key, label: label || (isSectionKey(key) ? page(key) : key), ...item }))
     .toSorted((a, b) => a.sortOrder - b.sortOrder)
@@ -39,7 +40,9 @@ export async function SiteFooter({ site, locales }: { site?: SiteData; locales?:
       <FooterInner>
         <FooterContact>
           <FooterTitle>{site ? page("contact") : t("contacts")}</FooterTitle>
-          {site ? <ContactDetails fields={fields} /> : <TextLink href="/contact" aria-label={t("linkTo", { target: page("contact") })}>link</TextLink>}
+          {site ? <ContactDetails fields={fields} contacts={site.brand?.contacts} locale={site.locale} locales={locales}
+            copy={{ address: sections("address"), qr: sections("qr") }} />
+            : <TextLink href="/contact" aria-label={t("linkTo", { target: page("contact") })}>link</TextLink>}
         </FooterContact>
 
         <FooterNav aria-label={t("footerNav")}>

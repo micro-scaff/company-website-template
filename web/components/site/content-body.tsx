@@ -26,32 +26,40 @@ export function displayPrice(fields: Record<string, string> | undefined, inquiry
 }
 
 /**
- * 将正文渲染为受限的标题、段落和列表，并由 React 作文本转义。
- * @param props 正文、可用栏目及已知语言。
+ * 将正文渲染为受限的标题、段落、列表和图片，并由 React 作文本转义。
+ * @param props 正文、可用栏目、已知语言、媒体和预览状态。
  * @returns 安全格式化的正文，没有正文时返回 null。
  */
-export function BodyText({ text, activeSections, locales }: { text?: string; activeSections?: readonly SectionKey[]; locales?: readonly string[] }) {
+export function BodyText({ text, activeSections, locales, images = false, preview = false, home = false }: {
+  text?: string; activeSections?: readonly SectionKey[]; locales?: readonly string[]; images?: boolean; preview?: boolean; home?: boolean;
+}) {
   if (!text?.trim()) return null;
-  return <div className="website-prose">{textBlocks(text).map((block, index) => {
-    if (block.kind === "list") return <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item, activeSections, locales)}</li>)}</ul>;
-    if (block.kind === "heading2") return <h2 key={index}>{renderInline(block.text, activeSections, locales)}</h2>;
-    if (block.kind === "heading3") return <h3 key={index}>{renderInline(block.text, activeSections, locales)}</h3>;
-    return <p key={index}>{renderInline(block.text, activeSections, locales)}</p>;
+  return <div className="website-prose">{textBlocks(text, images).map((block, index) => {
+    if (block.kind === "image") {
+      const src = mediaPath(block.assetId, preview);
+      return src && <figure key={index} className="website-prose-image"><SiteMedia src={src} alt={block.alt} /></figure>;
+    }
+    if (block.kind === "list") return <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item, { activeSections, locales, preview, home })}</li>)}</ul>;
+    const inline = renderInline(block.text, { activeSections, locales, preview, home });
+    if (block.kind === "heading2") return <h2 key={index}>{inline}</h2>;
+    if (block.kind === "heading3") return <h3 key={index}>{inline}</h3>;
+    return <p key={index}>{inline}</p>;
   })}</div>;
 }
 
 /**
  * 将文本标记变成 React 元素，未经允许的地址只显示原文。
  * @param value 放在正文块内的字符串。
- * @param activeSections 可访问栏目，预览时可省略。
- * @param locales 已知语言标识。
+ * @param options 可访问栏目、已知语言和页面状态。草稿预览中的链接只显示文字。
  * @returns 经过 React 转义的行内元素。
  */
-function renderInline(value: string, activeSections?: readonly SectionKey[], locales?: readonly string[]) {
+function renderInline(value: string, { activeSections, locales, preview, home }: {
+  activeSections?: readonly SectionKey[]; locales?: readonly string[]; preview: boolean; home: boolean;
+}) {
   return inlineText(value).map((node, index) => {
     if (node.kind === "strong") return <strong key={index}>{node.text}</strong>;
     if (node.kind === "link") {
-      const link = enabledLink(node.href, activeSections, locales);
+      const link = preview ? undefined : attachHomepageSource(enabledLink(node.href, activeSections, locales), home);
       return link ? <Link key={index} href={link}>{node.text}</Link> : node.text;
     }
     return node.text;
@@ -138,7 +146,7 @@ export async function ContentModules({ modules, activeSections, preview = false,
       const asset = mediaPath(module.assetId, preview);
       return <section key={module.id} className="website-panel">
         {module.title && <h2>{module.title}</h2>}
-        <BodyText text={module.body} activeSections={preview ? undefined : activeSections} locales={locales} />
+        <BodyText text={module.body} activeSections={activeSections} locales={locales} preview={preview} home={home} />
         {asset && <SiteMedia src={asset} alt={module.title || ""} className="website-module-image" />}
         {!!module.items?.length && <ul className="website-module-items">{module.items.map((item, index) => {
           const content = item.contentId ? linked.get(item.contentId) : undefined;
@@ -147,12 +155,12 @@ export async function ContentModules({ modules, activeSections, preview = false,
           const image = configuredImage ?? mediaPath(content?.payload.coverId, preview);
           const title = item.title || (content ? content.payload.title : undefined);
           const alt = (configuredImage ? title : content?.payload.coverAlt || title) || "";
-          const target = preview ? undefined : enabledLink(item.href, activeSections, locales)
-            ?? (content ? relatedHref(content, activeSections) : undefined);
+          const target = preview ? undefined : attachHomepageSource(
+            enabledLink(item.href, activeSections, locales) ?? (content ? relatedHref(content, activeSections) : undefined), home);
           return <li key={index}>
             {image && <SiteMedia src={image} alt={alt} className="website-module-image" />}
             {title && <h3>{target ? <Link href={target}>{title}</Link> : title}</h3>}
-            <BodyText text={item.body || content?.payload.summary} activeSections={preview ? undefined : activeSections} locales={locales} />
+            <BodyText text={item.body || content?.payload.summary} activeSections={activeSections} locales={locales} preview={preview} home={home} />
           </li>;
         })}</ul>}
         {module.link && module.linkLabel && <TextLink href={module.link}>{module.linkLabel}</TextLink>}
@@ -170,8 +178,10 @@ export async function ContentModules({ modules, activeSections, preview = false,
 function attachHomepageSource(link: string | undefined, home: boolean) {
   if (!home || !link) return link;
   const matched = /^\/contact(?:\?([^#]*))?(#.*)?$/.exec(link);
-  if (!matched || new URLSearchParams(matched[1]).get("source") === "home") return link;
-  return `/contact?source=home${matched[1] ? `&${matched[1]}` : ""}${matched[2] ?? ""}`;
+  if (!matched) return link;
+  const query = new URLSearchParams(matched[1]);
+  query.set("source", "home");
+  return `/contact?${query}${matched[2] ?? ""}`;
 }
 
 /**
@@ -179,11 +189,12 @@ function attachHomepageSource(link: string | undefined, home: boolean) {
  * @param props 内容版本、正文、公开栏目和预览状态。
  * @returns 正文及可用的业务数据。
  */
-export async function ContentBody({ payload, kind, activeSections = [], preview = false, translationLocale }: {
+export async function ContentBody({ payload, kind, activeSections = [], preview = false, home = false, translationLocale }: {
   payload: ContentPayload;
   kind: ContentKind;
   activeSections?: readonly SectionKey[];
   preview?: boolean;
+  home?: boolean;
   translationLocale?: string;
 }) {
   const t = translationLocale ? await getTranslations({ locale: translationLocale, namespace: "Sections" }) : await getTranslations("Sections");
@@ -206,7 +217,7 @@ export async function ContentBody({ payload, kind, activeSections = [], preview 
     {(payload.summary || image || payload.body || populated.length > 0) && <section className="website-panel website-wide">
       {payload.summary && <p className="website-summary">{payload.summary}</p>}
       {image && <SiteMedia src={image} alt={payload.coverAlt || payload.title || ""} className="website-cover" priority />}
-      <BodyText text={payload.body} activeSections={preview ? undefined : activeSections} locales={locales} />
+      <BodyText text={payload.body} activeSections={activeSections} locales={locales} images preview={preview} home={home} />
       {!!populated.length && <dl className="website-facts">{populated.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}</dl>}
     </section>}
     <ContentModules modules={payload.modules} activeSections={activeSections} preview={preview} translationLocale={translationLocale} />

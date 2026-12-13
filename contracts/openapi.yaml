@@ -404,12 +404,23 @@ components:
         sortOrder: {type: integer}
         enabled: {type: boolean}
         items: {type: [array, 'null'], items: {$ref: '#/components/schemas/ModuleItem'}}
+    Contact:
+      type: object
+      description: 已发布的本地化联系方式，按照数组顺序显示。
+      properties:
+        name: {type: string, maxLength: 120}
+        region: {type: string, maxLength: 100}
+        phone: {type: string, maxLength: 80}
+        email: {type: string, maxLength: 254}
+        address: {type: string, maxLength: 300}
+        mapUrl: {type: string, maxLength: 1000}
+        qrId: {type: string}
     Payload:
       type: object
       properties:
         title: {type: string, maxLength: 160}
         summary: {type: string, maxLength: 600}
-        body: {type: string, maxLength: 30000}
+        body: {type: string, maxLength: 30000, description: '使用受限文本标记，独立一行的 ![替代文字](/media/资源ID) 引用已上传的正文图片。'}
         seoTitle: {type: string, maxLength: 160}
         seoDescription: {type: string, maxLength: 350}
         sortOrder: {type: integer}
@@ -418,6 +429,7 @@ components:
         categoryId: {type: string}
         open: {type: boolean}
         fields: {type: [object, 'null'], additionalProperties: {type: string}}
+        contacts: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Contact'}}
         modules: {type: [array, 'null'], items: {$ref: '#/components/schemas/Module'}}
         navigation: {type: [array, 'null'], items: {$ref: '#/components/schemas/Navigation'}}
         dictionary: {type: [object, 'null']}

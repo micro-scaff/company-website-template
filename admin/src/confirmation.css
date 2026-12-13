@@ -1,0 +1,29 @@
+/* 操作确认弹窗沿用工作台的色彩、危险状态与焦点样式。 */
+.admin-confirm {
+  position: fixed;
+  inset: 0;
+  inline-size: min(440px, calc(100% - 32px));
+  max-block-size: calc(100% - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line, #dbe2ea);
+  border-radius: 16px;
+  background: var(--paper, #fff);
+  color: var(--ink, #16243a);
+  box-shadow: var(--overlay-shadow, 0 12px 32px #101c3026);
+}
+
+.admin-confirm::backdrop { background: #101c3066; }
+.admin-confirm-content { padding: 24px; overflow-wrap: anywhere; }
+.admin-confirm-content h2 { margin: 0 0 8px; }
+.admin-confirm-content p { color: var(--muted, #51627a); }
+.admin-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-block-start: 24px; }
+
+.admin-confirm-actions .admin-confirm-danger {
+  border-color: var(--danger, #9c2a37);
+  background: var(--danger, #9c2a37);
+  color: #fff;
+  font-weight: 650;
+}
+
+.admin-confirm-actions .admin-confirm-danger:hover { border-color: #7d1d2a; background: #7d1d2a; }

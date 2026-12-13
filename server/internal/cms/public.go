@@ -400,8 +400,7 @@ func MediaPublic(ctx context.Context, q storage.Queryer, id string) (bool, error
 		if err != nil {
 			return false, err
 		}
-		activeAssets := payloadAssets(visible)
-		if !slices.Contains(activeAssets, id) {
+		if _, found := payloadAssetFields(visible)[id]; !found {
 			continue
 		}
 		if item.Locale == globalLocale {

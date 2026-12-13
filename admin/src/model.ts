@@ -13,10 +13,14 @@ export type Module = {
   id: string; type: string; title: string; body: string; assetId: string; mobileAssetId: string
   linkLabel: string; href: string; sortOrder: number; enabled: boolean; items: ModuleItem[]
 }
+export type ContactEntry = {
+  name?: string; region?: string; phone?: string; email?: string; address?: string; mapUrl?: string; qrId?: string
+}
 export type Payload = {
   title: string; summary: string; body: string; seoTitle: string; seoDescription: string
   sortOrder: number; coverId: string; coverAlt: string; categoryId: string; open: boolean
   fields: Record<string, string>; modules: Module[]; navigation: NavigationItem[]; dictionary: Record<string, string>
+  contacts?: ContactEntry[]
 }
 export type Publication = { id: string; draftRevision: number; payload: Payload; publishedAt: string }
 export type Draft = {

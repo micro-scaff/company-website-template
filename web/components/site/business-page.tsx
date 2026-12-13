@@ -29,10 +29,11 @@ function listHref(section: DetailSection, page: number, categoryId?: string) {
 
 /**
  * 显示已发布栏目数据、可用分类和分页入口。
- * @param props 列表栏目、语言和查询参数。
- * @returns 当页公开内容和列表状态。
+ * @param props 列表栏目、站点公开配置和查询参数。
+ * @returns 当页公开内容、列表状态及在招岗位的登记入口。
  */
-async function Listing({ section, locale, query }: { section: DetailSection; locale: string; query: Awaited<LocalePageProps["searchParams"]> }) {
+async function Listing({ section, site, query }: { section: DetailSection; site: SiteData; query: Awaited<LocalePageProps["searchParams"]> }) {
+  const { locale } = site;
   const copy = await getTranslations({ locale, namespace: "Business" });
   const page = parsePageNumber(query.page);
   const categoryId = section === "news" && typeof query.categoryId === "string" && isResourceId(query.categoryId) ? query.categoryId : undefined;
@@ -41,6 +42,7 @@ async function Listing({ section, locale, query }: { section: DetailSection; loc
     section === "news" ? getPublicList("category", locale, 1, undefined, 50) : undefined,
   ]);
   const pages = Math.max(1, Math.ceil(list.total / list.pageSize));
+  const jobs = section === "careers" ? list.items.map(({ id, payload }) => ({ id, label: payload.title || id })) : [];
   return <section className="website-wide">
     {!!categories?.items?.length && <nav className="website-filters" aria-label={copy("allCategories")}>
       <Link href={listHref(section, 1)} aria-current={categoryId ? undefined : "page"}>{copy("allCategories")}</Link>
@@ -56,7 +58,29 @@ async function Listing({ section, locale, query }: { section: DetailSection; loc
       <span>{copy("pageInfo", { page, total: pages })}</span>
       {page < pages && <Link href={listHref(section, page + 1, categoryId)}>{copy("next")}</Link>}
     </nav>}
+    {jobs.length > 0 && <PublishedForm site={site} type="application" options={jobs} />}
   </section>;
+}
+
+/**
+ * 用文章语言显示发布日，保留供搜索引擎读取的原始日期。
+ * @param props 公开的新闻记录及可选布局类名。
+ * @returns 按 UTC 解释的日历日期，缺少时返回 null。
+ */
+function NewsDate({ content, className }: { content: PublishedContent; className?: string }) {
+  const value = content.payload.fields?.publishedDate || content.publishedAt?.slice(0, 10);
+  if (!value) return null;
+
+  const date = new Date(`${value}T00:00:00Z`);
+  let label = value;
+  if (!Number.isNaN(date.valueOf())) {
+    try {
+      label = new Intl.DateTimeFormat(content.locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return <time className={className} dateTime={value}>{label}</time>;
 }
 
 /**
@@ -67,13 +91,12 @@ async function Listing({ section, locale, query }: { section: DetailSection; loc
 async function ContentCard({ content, section }: { content: PublishedContent; section: DetailSection }) {
   const cover = mediaPath(content.payload.coverId);
   const fields = content.payload.fields;
-  const date = fields?.publishedDate || content.publishedAt?.slice(0, 10);
   const t = await getTranslations({ locale: content.locale, namespace: "Business" });
   const price = section === "products" ? displayPrice(fields, t("priceInquiry")) : "";
   return <article className="website-panel website-card">
     {cover && <SiteMedia src={cover} alt={content.payload.coverAlt || content.payload.title || ""} className="website-card-image" />}
     <h2><Link href={`${sectionPath(section)}/${encodeURIComponent(content.id)}`}>{content.payload.title}</Link></h2>
-    {section === "news" && date && <time dateTime={date}>{date}</time>}
+    {section === "news" && <NewsDate content={content} />}
     {content.payload.summary && <p>{content.payload.summary}</p>}
     {price && <p className="website-summary">{price}</p>}
   </article>;
@@ -99,7 +122,7 @@ async function contactRelated(locale: string, related?: string | string[], kind?
 
 /**
  * 组合表单的服务端文案、关联内容和配置隐私条款。
- * @param props 公开站点、表单类型、关联对象及咨询候选项。
+ * @param props 公开站点、表单类型、关联对象及可选业务或岗位。
  * @returns 本地化的可交互表单。
  */
 async function PublishedForm({ site, type, related, options }: {
@@ -119,16 +142,17 @@ async function PublishedForm({ site, type, related, options }: {
   const title = sections(type === "application" ? "jobForm" : type === "partnership" ? "partnerForm" : "consultationForm");
   return <LeadForm key={related?.id ?? type} id={type} type={type} locale={site.locale} title={title} related={related} options={options} privacy={privacy} labels={{
     name: t("name"), phone: t("phone"), email: t("email"), company: t("company"), country: t("country"), intent: t("intent"),
-    message: t("message"), privacyAccepted: t("privacy"), relatedId: t("related"), contactRequired: t("contactRequired"),
+    message: t("message"), privacyAccepted: t("privacy"), relatedId: type === "application" ? sections("jobInfo") : t("related"), contactRequired: t("contactRequired"),
     submit: t("submit"), submitting: t("submitting"), success: t("success", { id: "{id}" }), invalid: t("formInvalid"),
-    unavailable: t("networkError"), closed: t("errorClosed"), limited: t("errorLimit"), conflict: t("errorConflict"), noRelated: t("purpose"),
+    unavailable: t("networkError"), closed: t("errorClosed"), limited: t("errorLimit"), conflict: t("errorConflict"),
+    noRelated: type === "application" ? sections("jobList") : t("purpose"),
   }} />;
 }
 
 /**
  * 组合固定页面的已发布模块及关联数据。
  * @param props 当前站点、固定栏目、正文和咨询查询参数。
- * @returns 固定页面或格式化的联系表单区域。
+ * @returns 固定页面或附带已发布联系方式的咨询区域。
  */
 async function SectionContent({ section, site, payload = {}, query }: {
   section: SectionKey;
@@ -140,7 +164,7 @@ async function SectionContent({ section, site, payload = {}, query }: {
   if (section === "home") {
     const modules = site.modules ?? payload.modules;
     return <>
-      <ContentBody payload={{ ...payload, modules: undefined }} kind="page" activeSections={active} />
+      <ContentBody payload={{ ...payload, modules: undefined }} kind="page" activeSections={active} home />
       <ContentModules modules={modules} activeSections={active} home />
     </>;
   }
@@ -152,11 +176,11 @@ async function SectionContent({ section, site, payload = {}, query }: {
     ]);
     const options = [...(services?.items ?? []), ...(products?.items ?? [])].map(({ id, payload }) => ({ id, label: payload.title || id }));
     const fields = { ...site.brand?.fields, ...payload.fields };
-    const qr = mediaPath(fields.contactQrId || fields.qrId || (/^[A-Z2-7]{26}$/.test(fields.wechatId ?? "") ? fields.wechatId : undefined));
+    const labels = await getTranslations({ locale: site.locale, namespace: "Sections" });
     return <>
       <ContentBody payload={payload} kind="page" activeSections={active} />
-      {(fields.email || fields.phone || fields.address || fields.contacts || fields.wechatId || qr)
-        && <section className="website-panel website-wide"><ContactDetails fields={fields} />{qr && <SiteMedia src={qr} alt="QR" className="website-qr" />}</section>}
+      <ContactDetails fields={fields} contacts={site.brand?.contacts} locale={site.locale} locales={site.availableLocales}
+        className="website-panel website-wide" copy={{ address: labels("address"), qr: labels("qr") }} showQr />
       {fields.formDescription && <div className="website-wide"><BodyText text={fields.formDescription} activeSections={active} locales={site.availableLocales} /></div>}
       <PublishedForm site={site} type="consultation" related={related} options={options} />
     </>;
@@ -181,7 +205,7 @@ export async function renderBusinessPage(section: SectionKey, { params, searchPa
   const query = await searchParams;
   return <PageLayout home={section === "home"} title={content?.payload.title || menu?.label || t(section)}>
     {content && <SectionContent section={section} site={site} payload={content.payload} query={query} />}
-    {isListSection(section) && <Listing section={section} locale={locale} query={query} />}
+    {isListSection(section) && <Listing section={section} site={site} query={query} />}
   </PageLayout>;
 }
 
@@ -201,13 +225,12 @@ export async function renderBusinessDetail(section: DetailSection, locale: strin
   const active = getAvailableSections(site);
   const title = content.payload.title || menu?.label || t(section);
   const column = sectionPath(section);
-  const date = content.payload.fields?.publishedDate || content.publishedAt?.slice(0, 10);
   const inquiry = active.includes("contact") && (section === "services" || section === "products");
   const hasColumn = active.includes(section) && (section !== "careers" || site.availableSections !== undefined || await hasPublicCareersPage(locale));
   const acceptsApplications = section === "careers" && content.payload.open && hasColumn;
   const home = hasColumn ? undefined : await getTranslations({ locale, namespace: "Common" });
   return <PageLayout title={title} parent={hasColumn ? { label: menu?.label || t(section), href: column } : undefined}>
-    {section === "news" && date && <time className="website-wide" dateTime={date}>{date}</time>}
+    {section === "news" && <NewsDate className="website-wide" content={content} />}
     <ContentBody payload={content.payload} kind={content.kind} activeSections={active} />
     {inquiry && <TextLink href={`/contact?${new URLSearchParams({ related: content.id, kind: content.kind })}#consultation`}>{content.payload.fields?.consultationLabel || copy("consultation")}</TextLink>}
     {section === "careers" && (acceptsApplications ? <PublishedForm site={site} type="application" related={{ id: content.id, label: title }} />

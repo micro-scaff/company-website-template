@@ -10,7 +10,7 @@ export const Breadcrumbs = styled.nav`
   font-size: 14px;
   color: var(--muted);
   & a { text-underline-offset: 4px; transition: color 180ms ease; }
-  & a:hover { color: var(--accent); }
+  & a:hover { color: var(--accent-strong); }
 `;
 
 export const ModuleGrid = styled.div`

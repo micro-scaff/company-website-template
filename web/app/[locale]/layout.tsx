@@ -68,7 +68,11 @@ export default async function LocaleLayout({ children, params }: Props) {
   const direction = languages?.find(({ code }) => code === locale)?.direction === "rtl" ? "rtl" : "ltr";
   const configuredAccent = site?.brand?.fields?.primaryColor;
   const accent = configuredAccent && /^#[a-f\d]{6}$/i.test(configuredAccent)
-    ? { "--accent": configuredAccent } as React.CSSProperties : undefined;
+    ? {
+      "--accent": configuredAccent,
+      "--accent-strong": "color-mix(in srgb, var(--accent) 40%, black)",
+      "--accent-soft": "color-mix(in srgb, var(--accent) 12%, white)",
+    } as React.CSSProperties : undefined;
 
   return (
     <html lang={locale} dir={direction}>

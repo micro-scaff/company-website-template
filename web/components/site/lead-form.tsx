@@ -81,6 +81,7 @@ export function LeadForm({ id, type, title, locale, labels, related, options, pr
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const companyFields = type !== "application";
   const partnership = type === "partnership";
+  const needsJob = type === "application" && !related;
   const fixedRelated = type === "consultation" ? undefined : related;
   const relatedOptions = related && type === "consultation" && !options?.some(({ id }) => id === related.id)
     ? [related, ...(options ?? [])] : options;
@@ -188,22 +189,23 @@ export function LeadForm({ id, type, title, locale, labels, related, options, pr
           {errors.relatedId && <small className="website-field-error">{errors.relatedId}</small>}
         </div>
           : !!relatedOptions?.length && <div className="website-form-row website-form-span">
-            <label htmlFor={`${id}-relatedId`}>{labels.relatedId}</label>
-            <select id={`${id}-relatedId`} name="relatedId" defaultValue={related?.id ?? ""} aria-invalid={Boolean(errors.relatedId)}
+            <label htmlFor={`${id}-relatedId`}>{labels.relatedId}{needsJob && <span aria-hidden="true"> *</span>}</label>
+            <select key={needsJob ? relatedOptions.map(({ id }) => id).join(",") : undefined}
+              id={`${id}-relatedId`} name="relatedId" defaultValue={related?.id ?? ""} required={needsJob} aria-invalid={Boolean(errors.relatedId)}
               aria-describedby={errors.relatedId ? `${id}-relatedId-error` : undefined}>
-              <option value="">{labels.noRelated}</option>
+              <option value="" disabled={needsJob}>{labels.noRelated}</option>
               {relatedOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
             {errors.relatedId && <small className="website-field-error" id={`${id}-relatedId-error`}>{errors.relatedId}</small>}
           </div>}
-        {renderField("name", { required: true, maxLength: 100, autoComplete: "name" })}
+        {renderField("name", { required: true, maxLength: 120, autoComplete: "name" })}
         {companyFields && renderField("company", { required: partnership, maxLength: 200, autoComplete: "organization" })}
         <p className="website-field-help website-form-span">{labels.contactRequired}</p>
-        {renderField("phone", { type: "tel", maxLength: 32, autoComplete: "tel" })}
+        {renderField("phone", { type: "tel", maxLength: 40, autoComplete: "tel" })}
         {renderField("email", { type: "email", maxLength: 254, autoComplete: "email" })}
         {renderField("country", { required: partnership, maxLength: 100, autoComplete: "country-name" })}
-        {partnership && renderField("intent", { type: "textarea", required: true, maxLength: 1000 })}
-        {renderField("message", { type: "textarea", maxLength: 3000 })}
+        {partnership && renderField("intent", { type: "textarea", required: true, maxLength: 2000 })}
+        {renderField("message", { type: "textarea", maxLength: 4000 })}
         {privacy && <div className="website-form-span">
           <label className="website-form-check" htmlFor={`${id}-privacy`}>
             <input type="checkbox" name="privacyAccepted" id={`${id}-privacy`} required aria-invalid={Boolean(errors.privacyAccepted)}

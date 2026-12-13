@@ -1,0 +1,91 @@
+/* 自研下拉框的触发按钮、选项浮层和操作状态。 */
+.admin-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 13px;
+  border-color: var(--control-line, #7789a2);
+  text-align: start;
+  background: var(--paper, #fff);
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-select-trigger:hover:not(:disabled),
+.admin-select-trigger[aria-expanded="true"] {
+  border-color: var(--accent, #2857c5);
+}
+
+.admin-select-trigger[aria-invalid="true"] { border-color: var(--danger, #991b1b); }
+.admin-select-trigger:active:not(:disabled) { background: var(--accent-tint, #eaf0ff); }
+.admin-select-trigger:disabled { background: var(--surface-subtle, #f3f6fa); }
+.admin-select-value { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-select-value[data-placeholder] { color: var(--muted, #51627a); }
+
+.admin-select-chevron {
+  display: inline-block;
+  flex: 0 0 7px;
+  block-size: 7px;
+  margin-inline-end: 3px;
+  border: solid var(--muted, #51627a);
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 150ms ease;
+}
+
+.admin-select-trigger[aria-expanded="true"] .admin-select-chevron { transform: translateY(2px) rotate(225deg); }
+
+.admin-select-menu {
+  z-index: 100;
+  position: fixed;
+  display: grid;
+  align-content: start;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--control-line, #7789a2);
+  border-radius: 12px;
+  background: var(--paper, #fff);
+  color: var(--ink, #16243a);
+  box-shadow: var(--overlay-shadow, 0 12px 32px #101c3026);
+}
+
+.admin-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-select-option[data-active="true"] { border-color: var(--accent, #2857c5); background: var(--surface-subtle, #f3f6fa); }
+.admin-select-option[aria-selected="true"] { background: var(--accent-tint, #eaf0ff); color: var(--accent-hover, #1f449a); font-weight: 650; }
+.admin-select-option[aria-disabled="true"] { color: var(--muted, #51627a); cursor: not-allowed; }
+.admin-select-check { flex: 0 0 16px; display: grid; place-items: center; }
+
+.admin-select-option[aria-selected="true"] .admin-select-check::after {
+  content: '';
+  display: block;
+  inline-size: 6px;
+  block-size: 10px;
+  border: solid currentColor;
+  border-width: 0 1.8px 1.8px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-select-chevron { transition: none; }
+}

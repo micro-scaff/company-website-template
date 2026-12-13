@@ -45,10 +45,11 @@ body {
 }
 a { color: inherit; }
 :where(a, button, summary, select, input, textarea):focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
 }
-::selection { color: #fff; background: var(--accent); }
+::selection { color: #fff; background: var(--accent-strong); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

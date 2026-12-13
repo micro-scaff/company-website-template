@@ -35,6 +35,15 @@ export type ContentModule = {
   enabled?: boolean;
   items?: { title?: string; body?: string; assetId?: string; href?: string; contentId?: string }[];
 };
+export type SiteContact = {
+  name?: string;
+  region?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  mapUrl?: string;
+  qrId?: string;
+};
 export type ContentPayload = {
   title?: string;
   summary?: string;
@@ -47,6 +56,7 @@ export type ContentPayload = {
   categoryId?: string;
   open?: boolean;
   fields?: Record<string, string>;
+  contacts?: SiteContact[];
   modules?: ContentModule[];
 };
 export type SiteData = {
@@ -74,6 +84,7 @@ export type Draft = {
   locale: string;
   revision: number;
   payload: ContentPayload;
+  publication?: { id: string; draftRevision: number; payload: ContentPayload; publishedAt: string };
 };
 export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Sitemap = { entries: { path: string; locale: string; updatedAt?: string }[] };
@@ -195,11 +206,11 @@ export function getPublicList(kind: ContentKind, locale: string, page: number, c
 }
 
 /**
- * 读取指定内容在目标语言里的已保存草稿。
+ * 读取指定内容在目标语言里的已保存草稿与当前发布快照。
  * @param id 稳定内容 ID。
  * @param locale 要预览的语言。
  * @param cookie 经过过滤的 Go 会话 cookie。
- * @returns 当前草稿及版本。
+ * @returns 当前草稿与可用的生效发布版本。
  */
 export function getDraft(id: string, locale: string, cookie: string) {
   return getGoData<Draft>(`/api/v1/admin/content/${encodeURIComponent(id)}/drafts/${encodeURIComponent(locale)}`, cookie);
